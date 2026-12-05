@@ -1,0 +1,423 @@
+rules_version = '2';
+
+// ---------------------------------------------------------------------------
+// Daily Healthy Kitchen — Firestore security rules (section 9.2).
+// Default: deny everything not listed below.
+//
+// Design notes (why the rules look the way they do):
+// - isAdmin() requires BOTH an admins/{uid} document AND the password
+//   sign-in provider, so anonymous customer accounts can never act as admin.
+// - Orders are readable only by their owner or an admin; `list` is allowed
+//   only when the query is constrained to uid == the caller (Firestore rules
+//   evaluate a query against its POTENTIAL result set, so a where('uid','==',
+//   auth.uid) query is guaranteed to return only the caller's orders).
+// - Firestore rules cannot loop over the item list to compare each price with
+//   menu/current, so price integrity is enforced by bounds + arithmetic here
+//   and re-checked visually by the admin panel (README "Security notes").
+// - The anti-spam handshake: order creation must be batched with
+//   users/{uid}.lastOrderAt = request.time, and the PREVIOUS lastOrderAt must
+//   be missing or at least 20 seconds old.
+// ---------------------------------------------------------------------------
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ======================= helper functions =======================
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner() {
+      return isAdmin()
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['name', 'phone', 'preferences', 'createdAt', 'lastOrderAt'])
+        && (!('name' in d) || (d.name is string && d.name.size() <= 60))
+        && (!('phone' in d) || (d.phone is string && (d.phone == '' || d.phone.matches('^[6-9][0-9]{9}$'))))
+        && (!('preferences' in d) || (d.preferences is map
+              && d.preferences.keys().hasOnly(['jain'])
+              && d.preferences.jain is bool))
+        && (!('createdAt' in d) || d.createdAt is timestamp)
+        && (!('lastOrderAt' in d) || d.lastOrderAt is timestamp);
+    }
+
+    // ---- order validation (create) --------------------------------------
+
+    function validOrderKeys(d) {
+      return d.keys().hasOnly([
+        'uid', 'orderId', 'status', 'createdAt', 'updatedAt',
+        'customer', 'items', 'couponCode', 'pricing', 'payment',
+        'statusHistory', 'adminNote', 'rejectReason'
+      ]);
+    }
+
+    function validCustomer(c) {
+      return c is map
+        && c.keys().hasOnly(['name', 'phone', 'location', 'pincode', 'address', 'landmark'])
+        && c.name is string && c.name.size() >= 2 && c.name.size() <= 60
+        && c.phone is string && c.phone.matches('^[6-9][0-9]{9}$')
+        && c.location is string && c.location.size() <= 100
+        && c.pincode is string && c.pincode.matches('^[0-9]{6}$')
+        && c.address is string && c.address.size() >= 10 && c.address.size() <= 300
+        && c.landmark is string && c.landmark.size() <= 100;
+    }
+
+    // Rules have NO loops (Firebase limitation), so elements are validated
+    // by index. Guards short-circuit before the index could go out of bounds;
+    // the last element is checked dynamically. The per-rule expression budget
+    // is 1000, which caps the explicit unroll — every cart up to ~26 items is
+    // fully checked (first + last are always checked for any size ≤ 60).
+    // Spec 9.2: qty 1–50, price integer 1–5000.
+    function itemOk(it) {
+      return it is map
+        && it.keys().hasOnly(['itemId', 'name', 'price', 'qty'])
+        && it.itemId is string
+        && it.name is string
+        && it.price is int && it.price >= 1 && it.price <= 5000
+        && it.qty is int && it.qty >= 1 && it.qty <= 50;
+    }
+
+    function validItems(items) {
+      return items is list && items.size() >= 1 && items.size() <= 60
+        && itemOk(items[0])
+        && itemOk(items[items.size() - 1])
+        && (items.size() < 2 || itemOk(items[1]))
+        && (items.size() < 3 || itemOk(items[2]))
+        && (items.size() < 4 || itemOk(items[3]))
+        && (items.size() < 5 || itemOk(items[4]))
+        && (items.size() < 6 || itemOk(items[5]))
+        && (items.size() < 7 || itemOk(items[6]))
+        && (items.size() < 8 || itemOk(items[7]))
+        && (items.size() < 9 || itemOk(items[8]))
+        && (items.size() < 10 || itemOk(items[9]))
+        && (items.size() < 11 || itemOk(items[10]))
+        && (items.size() < 12 || itemOk(items[11]))
+        && (items.size() < 13 || itemOk(items[12]))
+        && (items.size() < 14 || itemOk(items[13]))
+        && (items.size() < 15 || itemOk(items[14]))
+        && (items.size() < 16 || itemOk(items[15]))
+        && (items.size() < 17 || itemOk(items[16]))
+        && (items.size() < 18 || itemOk(items[17]))
+        && (items.size() < 19 || itemOk(items[18]))
+        && (items.size() < 20 || itemOk(items[19]))
+        && (items.size() < 21 || itemOk(items[20]))
+        && (items.size() < 22 || itemOk(items[21]))
+        && (items.size() < 23 || itemOk(items[22]))
+        && (items.size() < 24 || itemOk(items[23]));
+    }
+
+
+    function validPricing(p) {
+      return p is map
+        && p.keys().hasOnly(['itemTotal', 'discount', 'gstPercent', 'gst', 'packaging', 'delivery', 'total'])
+        && p.itemTotal is int && p.itemTotal >= 0 && p.itemTotal <= 100000
+        && p.discount is int && p.discount >= 0 && p.discount <= p.itemTotal
+        && p.gstPercent is int && p.gstPercent >= 0 && p.gstPercent <= 100
+        && p.gst is int && p.gst >= 0 && p.gst <= 10000
+        && p.packaging is int && p.packaging >= 0 && p.packaging <= 10000
+        && p.delivery is int && p.delivery >= 0 && p.delivery <= 10000
+        && p.total is int && p.total >= 0 && p.total <= 100000
+        // Arithmetic must be internally consistent:
+        && p.total == (p.itemTotal - p.discount) + p.gst + p.packaging + p.delivery;
+    }
+
+    function validPayment(pm) {
+      return pm is map
+        && pm.keys().hasOnly(['method', 'upiVpa', 'payeeName', 'utr'])
+        && pm.method in ['upi', 'cod']
+        && pm.upiVpa is string && pm.upiVpa.size() <= 300
+        && pm.payeeName is string && pm.payeeName.size() <= 150
+        && (pm.utr == null || (pm.utr is string && pm.utr.matches('^[A-Za-z0-9]{8,30}$')));
+    }
+
+    // The Firestore client SDK refuses serverTimestamp() inside arrays, so
+    // history entries carry Timestamp.now() from the device. Rules accept a
+    // value that is not in the future and at most 5 minutes old (clock skew).
+    function freshHistoryTime(t) {
+      return t is timestamp
+        && t <= request.time
+        && (request.time - t) <= duration.value(5, 'm');
+    }
+
+    function validHistoryAtCreate(h, status) {
+      return h is list && h.size() == 1
+        && h[0] is map
+        && h[0].keys().hasOnly(['status', 'at', 'by', 'note'])
+        && h[0].status == status
+        && freshHistoryTime(h[0].at)
+        && h[0].by == 'customer'
+        && (h[0].note == null || (h[0].note is string && h[0].note.size() <= 300));
+    }
+
+    // Anti-spam: the batch MUST also write users/{uid}.lastOrderAt =
+    // request.time (getAfter), and the value BEFORE this request must be
+    // missing or at least 20 seconds old (get). One order per 20 s per user.
+    function orderRateLimitOk() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      let previous = get(path).data.get('lastOrderAt', null);
+      return getAfter(path).data.lastOrderAt == request.time
+        && (previous == null || previous + duration.value(20, 's') <= request.time);
+    }
+
+    // ---- allowed status transitions (section 6.6) -----------------------
+    function canTransition(from, to) {
+      return (from in ['payment_submitted', 'placed'] && to in ['confirmed', 'rejected', 'cancelled'])
+        || (from == 'confirmed' && to in ['preparing', 'cancelled'])
+        || (from == 'preparing' && to in ['out_for_delivery', 'cancelled'])
+        || (from == 'out_for_delivery' && to in ['delivered', 'cancelled']);
+    }
+
+    // ======================= settings/store =======================
+    match /settings/store {
+      allow read: if signedIn();
+
+      allow write: if isOwner()
+        && request.resource.data.keys().hasOnly([
+          'gstPercent', 'gstLabel', 'packaging', 'delivery', 'payments', 'hours',
+          'eta', 'contact', 'business', 'storefront', 'notifications',
+          'privacyPolicyText', 'contactTags', 'updatedAt'
+        ])
+        && request.resource.data.gstPercent is int
+        && request.resource.data.gstPercent >= 0 && request.resource.data.gstPercent <= 100
+        && request.resource.data.gstLabel is string && request.resource.data.gstLabel.size() <= 60
+        && request.resource.data.packaging is map
+        && request.resource.data.packaging.mode in ['perOrder', 'perItem']
+        && request.resource.data.packaging.amount is int
+        && request.resource.data.packaging.amount >= 0 && request.resource.data.packaging.amount <= 1000
+        && request.resource.data.delivery is map
+        && request.resource.data.payments is map
+        && request.resource.data.payments.prepaidEnabled is bool
+        && request.resource.data.payments.codEnabled is bool
+        && request.resource.data.hours is map
+        && request.resource.data.hours.timezone is string
+        && request.resource.data.hours.days is map
+        && request.resource.data.hours.override in ['auto', 'forceOpen', 'forceClosed']
+        && request.resource.data.eta is string && request.resource.data.eta.size() <= 60
+        && request.resource.data.contact is map
+        && request.resource.data.business is map
+        && request.resource.data.storefront is map
+        && request.resource.data.notifications is map
+        && request.resource.data.privacyPolicyText is string
+        && request.resource.data.privacyPolicyText.size() <= 200000
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    // ======================= menu/current =======================
+    match /menu/current {
+      allow read: if signedIn();
+
+      allow write: if isOwner()
+        && request.resource.data.keys().hasOnly(['categories', 'items', 'version', 'updatedAt'])
+        && request.resource.data.categories is list
+        && request.resource.data.categories.size() <= 200
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 5000
+        && request.resource.data.version is int
+        && request.resource.data.version >= 1
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    // ======================= coupons =======================
+    match /coupons/{code} {
+      // Exact-code lookups only (hidden coupons cannot be discovered).
+      allow get: if signedIn();
+
+      // Admins may list everything. Customers may list ONLY when the query
+      // is constrained to visible == true (rules evaluate the query against
+      // its potential result set, so an unconstrained list is denied).
+      allow list: if isAdmin()
+        || (signedIn() && resource.data.visible == true);
+
+      allow create, update, delete: if isOwner()
+        && code.matches('^[A-Z0-9_-]{3,20}$')
+        && request.resource.data.keys().hasOnly([
+          'type', 'value', 'minOrder', 'maxDiscount', 'startsAt', 'endsAt',
+          'maxTotalUses', 'maxUsesPerCustomer', 'firstOrderOnly', 'visible', 'active'
+        ])
+        && request.resource.data.type in ['percent', 'flat', 'freeDelivery']
+        && request.resource.data.value is int
+        && request.resource.data.value >= 0 && request.resource.data.value <= 10000
+        && request.resource.data.minOrder is int
+        && request.resource.data.minOrder >= 0 && request.resource.data.minOrder <= 1000000
+        && (request.resource.data.maxDiscount == null
+              || (request.resource.data.maxDiscount is int && request.resource.data.maxDiscount >= 0))
+        && (request.resource.data.startsAt == null || request.resource.data.startsAt is timestamp)
+        && (request.resource.data.endsAt == null || request.resource.data.endsAt is timestamp)
+        && (request.resource.data.maxTotalUses == null
+              || (request.resource.data.maxTotalUses is int && request.resource.data.maxTotalUses >= 1))
+        && (request.resource.data.maxUsesPerCustomer == null
+              || (request.resource.data.maxUsesPerCustomer is int && request.resource.data.maxUsesPerCustomer >= 1))
+        && request.resource.data.firstOrderOnly is bool
+        && request.resource.data.visible is bool
+        && request.resource.data.active is bool;
+    }
+
+    // ======================= users =======================
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+
+      // Created by the login screen (name + createdAt) or the checkout batch.
+      allow create: if isSelf(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.keys().hasAll(['name', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.createdAt == request.time
+        && !('lastOrderAt' in request.resource.data);
+
+      // Customers may edit only their own limited fields. lastOrderAt may
+      // only be left alone or set to request.time (the checkout batch) —
+      // it can never be rewound to bypass the 20-second order rate limit.
+      allow update: if isSelf(uid)
+        && validProfile(request.resource.data)
+        && resource.data.createdAt == request.resource.data.createdAt
+        && (
+          !('lastOrderAt' in request.resource.data)
+          || request.resource.data.lastOrderAt == request.time
+          || (
+            'lastOrderAt' in resource.data
+            && request.resource.data.lastOrderAt == resource.data.lastOrderAt
+          )
+        );
+
+      // Admins read customers but never write them (see the table in §8).
+      // No deletes: data removal goes through dataRequests (owner action).
+
+      // Saved addresses — that user only, all operations.
+      match /addresses/{addressId} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    // ======================= orders =======================
+    match /orders/{orderId} {
+      // ---- create (customer, batched with the rate-limit handshake) ----
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && validOrderKeys(request.resource.data)
+        && orderId.matches('^DHK-[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.orderId == orderId
+        && request.resource.data.status in ['payment_submitted', 'placed']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.adminNote == null
+        && request.resource.data.rejectReason == null
+        && (request.resource.data.couponCode == null
+              || (request.resource.data.couponCode is string
+                  && request.resource.data.couponCode.size() <= 20
+                  && request.resource.data.couponCode.matches('^[A-Z0-9_-]{3,20}$')))
+        && validCustomer(request.resource.data.customer)
+        && validItems(request.resource.data.items)
+        && validPricing(request.resource.data.pricing)
+        && validPayment(request.resource.data.payment)
+        && validHistoryAtCreate(request.resource.data.statusHistory, request.resource.data.status)
+        && orderRateLimitOk();
+
+      // ---- read: owner or admin ----
+      // `resource == null` allows probing a brand-new order ID (the client
+      // checks existence before create to pick a fresh random ID). A missing
+      // document reveals nothing but its absence; existing documents still
+      // require the uid to match (or an admin).
+      allow get: if isAdmin()
+        || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
+
+      // List is only allowed when the query is pinned to the caller's uid
+      // (Firestore checks the query's potential result set), or for admins.
+      allow list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+
+      // ---- update: customer may ONLY submit a UTR, once ----
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payment'])
+        && resource.data.status == 'payment_submitted'
+        && resource.data.payment.get('utr', null) == null
+        && request.resource.data.payment.diff(resource.data.payment).affectedKeys().hasOnly(['utr'])
+        && request.resource.data.payment.utr is string
+        && request.resource.data.payment.utr.matches('^[A-Za-z0-9]{8,30}$');
+
+      // ---- update: admin (status flow, notes, UTR corrections) ----
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'statusHistory', 'adminNote', 'rejectReason', 'updatedAt', 'payment'
+        ])
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.adminNote == null
+              || (request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 1000))
+        && (request.resource.data.rejectReason == null
+              || (request.resource.data.rejectReason is string && request.resource.data.rejectReason.size() <= 300))
+        && (
+          // A) Status change → legal transition + exactly one appended history
+          //    entry stamped with this request and this admin's uid.
+          (request.resource.data.status != resource.data.status
+            && canTransition(resource.data.status, request.resource.data.status)
+            && request.resource.data.statusHistory.size() == resource.data.statusHistory.size() + 1
+            && request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].status == request.resource.data.status
+            && freshHistoryTime(request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].at)
+            && request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].by == request.auth.uid)
+          ||
+          // B) No status change (internal note / UTR fix) → history untouched.
+          (request.resource.data.status == resource.data.status
+            && request.resource.data.statusHistory == resource.data.statusHistory
+            && request.resource.data.rejectReason == resource.data.rejectReason)
+        );
+
+      // Nobody deletes orders.
+      allow delete: if false;
+    }
+
+    // ======================= admins =======================
+    match /admins/{uid} {
+      // Admins read their own card; owners read the whole team.
+      allow read: if isSelf(uid) || isOwner();
+
+      // Writes require an EXISTING owner (get() sees the pre-write state),
+      // so the very first owner can only be created in the Firebase console.
+      allow create, update, delete: if isOwner()
+        && request.resource.data.keys().hasOnly(['role', 'email', 'name', 'createdAt'])
+        && request.resource.data.role in ['owner', 'staff', 'removed']
+        && (request.resource.data.email == null
+              || (request.resource.data.email is string && request.resource.data.email.size() <= 200))
+        && (request.resource.data.name == null
+              || (request.resource.data.name is string && request.resource.data.name.size() <= 60));
+    }
+
+    // ======================= adminLogs (audit trail) =======================
+    match /adminLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['adminUid', 'action', 'orderId', 'detail', 'at'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.action is string && request.resource.data.action.size() <= 60
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    // ======================= dataRequests =======================
+    match /dataRequests/{requestId} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'phone', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ======================= default deny =======================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

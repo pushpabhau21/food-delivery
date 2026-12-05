@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Env (contains Firebase config; never commit)
+.env
+.env.local
+.env.*.local
+
+# Build output
+dist/
+dist-ssr/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Firebase (never commit service-account keys)
+.firebase/
+*.local
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Local test artifacts
+e2e-*.png

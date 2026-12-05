@@ -1,0 +1,144 @@
+// Order detail (`/orders/:orderId`) — vertical five-step timeline that
+// updates in real time via onSnapshot (section 4.7).
+
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useSettings } from '../../context/SettingsContext.jsx';
+import { useAuth } from '../../auth/AuthProvider.jsx';
+import StatusChip from '../../components/StatusChip.jsx';
+import { Spinner } from '../../components/Loading.jsx';
+import { IconArrowLeft } from '../../components/icons.jsx';
+import { rupees, timelineTime } from '../../lib/format.js';
+import { subscribeOrder } from '../../services/orderService.js';
+import { TIMELINE_STEPS, TIMELINE_STEPS_COD, STATUS_LABELS } from '../../config/constants.js';
+
+export default function OrderDetail() {
+  const { orderId } = useParams();
+  const { settings } = useSettings();
+  const { user } = useAuth();
+  const [order, setOrder] = useState(undefined);
+
+  useEffect(() => {
+    const unsub = subscribeOrder(
+      orderId,
+      (o) => setOrder(o && (!user || o.uid === user.uid) ? o : null),
+      () => setOrder(null)
+    );
+    return unsub;
+  }, [orderId, user]);
+
+  if (order === undefined) return <Spinner label="Loading order…" />;
+  if (order === null) {
+    return (
+      <div className="mx-auto max-w-narrow px-4 pt-8 pb-32 text-center">
+        <p className="font-bold text-muted">Order not found.</p>
+        <Link to="/orders" className="text-primary font-extrabold mt-3 inline-block">
+          ← My orders
+        </Link>
+      </div>
+    );
+  }
+
+  const isCancelled = order.status === 'cancelled' || order.status === 'rejected';
+  const isCod = order.payment?.method === 'cod';
+  const steps = isCod ? TIMELINE_STEPS_COD : TIMELINE_STEPS;
+
+  // Find the history entry for each step.
+  const history = order.statusHistory || [];
+  const currentIndex = steps.findIndex((s) => s.status === order.status);
+
+  return (
+    <div className="mx-auto max-w-narrow px-4 pt-6 pb-32">
+      <Link to="/orders" className="inline-flex items-center gap-1.5 text-primary font-extrabold text-sm min-h-[44px] hover:underline">
+        <IconArrowLeft className="w-4 h-4" /> My orders
+      </Link>
+
+      {/* Order ID card */}
+      <section className="bg-white rounded-3xl shadow-card p-5 mt-3 border border-hairline/60" aria-label="Order ID">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-extrabold tracking-[0.2em] text-muted uppercase">Order ID</p>
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-ink mt-1 break-all">{order.orderId}</h1>
+          </div>
+          <StatusChip status={order.status} className="mt-1" />
+        </div>
+
+        {isCancelled ? (
+          <div className="mt-5 rounded-2xl bg-red-50 border border-red-200 p-4" role="alert">
+            <p className="font-extrabold text-red-700">
+              {order.status === 'rejected' ? 'Payment not received' : 'Order cancelled'}
+            </p>
+            {order.rejectReason && <p className="text-red-600 text-sm mt-1">{order.rejectReason}</p>}
+          </div>
+        ) : (
+          /* Timeline */
+          <ol className="mt-6 relative" aria-label="Order progress">
+            {steps.map((step, i) => {
+              const entry = history.find((h) => h.status === step.status);
+              // Completed or current step = index <= currentIndex
+              const done = i <= currentIndex;
+              const isLast = i === steps.length - 1;
+              const time = done && entry ? entry.at : null;
+              return (
+                <li key={step.status} className="relative flex gap-4 pb-6 last:pb-0">
+                  {!isLast && (
+                    <span
+                      className={`absolute left-[11px] top-6 bottom-0 w-0.5 ${i < currentIndex ? 'bg-primary' : 'bg-hairline'}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 w-6 h-6 rounded-full grid place-items-center shrink-0 ${
+                      done ? 'bg-primary' : 'bg-hairline'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {done && <span className="w-2.5 h-2.5 rounded-full bg-white" />}
+                  </span>
+                  <div className="-mt-0.5 min-w-0">
+                    <p className={`font-extrabold text-sm ${done ? 'text-primary' : 'text-muted'}`}>
+                      {STATUS_LABELS[step.status] || step.status}
+                    </p>
+                    {done ? (
+                      <>
+                        <p className="text-ink text-sm font-semibold mt-0.5">{step.description}</p>
+                        {time && <p className="text-muted text-xs mt-0.5">{timelineTime(time)}</p>}
+                      </>
+                    ) : (
+                      <p className="text-muted text-xs mt-0.5">Upcoming</p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      {/* Items card */}
+      <section className="bg-white rounded-3xl shadow-card p-5 mt-4 border border-hairline/60" aria-label="Items">
+        <h2 className="font-display font-extrabold text-lg text-ink">Items</h2>
+        <ul className="mt-3 divide-y divide-hairline">
+          {(order.items || []).map((it) => (
+            <li key={it.itemId} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <span className="font-bold uppercase tracking-wide text-ink">
+                {it.name} <span className="text-muted normal-case font-semibold">× {it.qty}</span>
+              </span>
+              <span className="font-extrabold text-ink">{rupees(it.price * it.qty)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="border-t border-hairline mt-1 pt-3 flex items-center justify-between">
+          <span className="font-extrabold text-ink uppercase text-sm tracking-wide">Total</span>
+          <span className="font-display font-extrabold text-xl text-ink">{rupees(order.pricing.total)}</span>
+        </div>
+        <p className="text-muted text-xs mt-3">
+          {[order.customer.address, order.customer.landmark, order.customer.location, order.customer.pincode]
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+        <p className="text-muted text-xs mt-1">ETA: {settings?.eta || '30–40 mins'}</p>
+      </section>
+    </div>
+  );
+}
