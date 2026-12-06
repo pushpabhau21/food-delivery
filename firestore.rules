@@ -394,6 +394,36 @@ service cloud.firestore {
         && request.resource.data.payment.utr is string
         && request.resource.data.payment.utr.matches('^[A-Za-z0-9]{8,30}$');
 
+      // ---- update: customer confirms payment (awaiting_payment → payment_submitted) ----
+      allow update: if isCustomer()
+        && resource.data.uid == request.auth.uid
+        && resource.data.status == 'awaiting_payment'
+        && request.resource.data.status == 'payment_submitted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusHistory', 'payment', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.statusHistory.size() == resource.data.statusHistory.size() + 1
+        && request.resource.data.statusHistory[0:resource.data.statusHistory.size()] == resource.data.statusHistory
+        && request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].status == 'payment_submitted'
+        && request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].by == 'customer'
+        && freshHistoryTime(request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].at)
+        && request.resource.data.payment.diff(resource.data.payment).affectedKeys().hasOnly(['utr'])
+        && (request.resource.data.payment.get('utr', null) == null
+              || (request.resource.data.payment.utr is string
+                  && request.resource.data.payment.utr.matches('^[0-9]{12}$')));
+
+      // ---- update: customer cancels unpaid order (awaiting_payment → cancelled) ----
+      allow update: if isCustomer()
+        && resource.data.uid == request.auth.uid
+        && resource.data.status == 'awaiting_payment'
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusHistory', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.statusHistory.size() == resource.data.statusHistory.size() + 1
+        && request.resource.data.statusHistory[0:resource.data.statusHistory.size()] == resource.data.statusHistory
+        && request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].status == 'cancelled'
+        && request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].by == 'customer'
+        && freshHistoryTime(request.resource.data.statusHistory[request.resource.data.statusHistory.size() - 1].at);
+
       // ---- update: admin (status flow, notes, UTR corrections) ----
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([

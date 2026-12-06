@@ -572,6 +572,99 @@ async function main() {
     });
     step('verified customer CAN create the same order (200)', orderCommit.status === 200, `got ${orderCommit.status}`);
 
+    // Bad UTR (not 12 digits) on awaiting_payment → payment_submitted is denied (403)
+    const badUtrConfirm = await fetch(FS_COMMIT, {
+      method: 'POST', headers: hdr(probeToken),
+      body: JSON.stringify({
+        writes: [{
+          update: {
+            name: docPath(`orders/${probeOrderId}`),
+            fields: {
+              ...orderFields(probeUid, probeOrderId, 'payment_submitted'),
+              payment: mv({ method: sv('upi'), upiVpa: sv('YOUR_UPI_ID@bank'), payeeName: sv('Daily Healthy Kitchen'), utr: sv('12345') }),
+              statusHistory: lv([
+                mv({ status: sv('awaiting_payment'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+                mv({ status: sv('payment_submitted'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+              ]),
+            },
+          },
+          updateMask: { fieldPaths: ['status', 'payment', 'statusHistory', 'updatedAt'] },
+          updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+        }],
+      }),
+    });
+    step('bad UTR on confirm payment denied (403)', badUtrConfirm.status === 403, `got ${badUtrConfirm.status}`);
+
+    // Customer cannot jump straight to confirmed or delivered (403)
+    for (const badStatus of ['confirmed', 'delivered']) {
+      const jumpRes = await fetch(FS_COMMIT, {
+        method: 'POST', headers: hdr(probeToken),
+        body: JSON.stringify({
+          writes: [{
+            update: {
+              name: docPath(`orders/${probeOrderId}`),
+              fields: {
+                ...orderFields(probeUid, probeOrderId, badStatus),
+                statusHistory: lv([
+                  mv({ status: sv('awaiting_payment'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+                  mv({ status: sv(badStatus), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+                ]),
+              },
+            },
+            updateMask: { fieldPaths: ['status', 'statusHistory', 'updatedAt'] },
+            updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+          }],
+        }),
+      });
+      step(`customer cannot jump to ${badStatus} (403)`, jumpRes.status === 403, `got ${jumpRes.status}`);
+    }
+
+    // Customer confirms awaiting_payment → payment_submitted (200)
+    const confirmRes = await fetch(FS_COMMIT, {
+      method: 'POST', headers: hdr(probeToken),
+      body: JSON.stringify({
+        writes: [{
+          update: {
+            name: docPath(`orders/${probeOrderId}`),
+            fields: {
+              ...orderFields(probeUid, probeOrderId, 'payment_submitted'),
+              payment: mv({ method: sv('upi'), upiVpa: sv('YOUR_UPI_ID@bank'), payeeName: sv('Daily Healthy Kitchen'), utr: sv('415212345678') }),
+              statusHistory: lv([
+                mv({ status: sv('awaiting_payment'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+                mv({ status: sv('payment_submitted'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+              ]),
+            },
+          },
+          updateMask: { fieldPaths: ['status', 'payment', 'statusHistory', 'updatedAt'] },
+          updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+        }],
+      }),
+    });
+    step('customer confirms awaiting_payment → payment_submitted (200)', confirmRes.status === 200, `got ${confirmRes.status}`);
+
+    // Cancelling a payment_submitted order by customer is denied (403)
+    const cancelSubmittedRes = await fetch(FS_COMMIT, {
+      method: 'POST', headers: hdr(probeToken),
+      body: JSON.stringify({
+        writes: [{
+          update: {
+            name: docPath(`orders/${probeOrderId}`),
+            fields: {
+              ...orderFields(probeUid, probeOrderId, 'cancelled'),
+              statusHistory: lv([
+                mv({ status: sv('awaiting_payment'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+                mv({ status: sv('payment_submitted'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+                mv({ status: sv('cancelled'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } }),
+              ]),
+            },
+          },
+          updateMask: { fieldPaths: ['status', 'statusHistory', 'updatedAt'] },
+          updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+        }],
+      }),
+    });
+    step('customer cannot cancel payment_submitted order (403)', cancelSubmittedRes.status === 403, `got ${cancelSubmittedRes.status}`);
+
     // Cross-customer isolation.
     await expectStatus('customer A (probe) cannot read customer B order (403)', 403, async () =>
       (await fetch(`${FS_BASE}/orders/${orderId}`, { headers: hdr(probeToken) })).status);
