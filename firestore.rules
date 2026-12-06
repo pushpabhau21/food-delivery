@@ -356,7 +356,7 @@ service cloud.firestore {
         && validOrderKeys(request.resource.data)
         && orderId.matches('^DHK-[A-HJ-NP-Z2-9]{6}$')
         && request.resource.data.orderId == orderId
-        && request.resource.data.status in ['payment_submitted', 'placed']
+        && request.resource.data.status in ['awaiting_payment', 'placed']
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.adminNote == null

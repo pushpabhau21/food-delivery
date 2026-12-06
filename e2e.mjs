@@ -158,11 +158,11 @@ const mv = (fields) => ({ mapValue: { fields } });
 const lv = (values) => ({ listValue: { values } });
 const nowIso = () => new Date().toISOString();
 
-function orderFields(uid, orderId) {
+function orderFields(uid, orderId, status = 'awaiting_payment') {
   return {
     uid: sv(uid),
     orderId: sv(orderId),
-    status: sv('payment_submitted'),
+    status: sv(status),
     createdAt: tv(nowIso()),
     updatedAt: tv(nowIso()),
     customer: mv({
@@ -173,7 +173,7 @@ function orderFields(uid, orderId) {
     couponCode: { nullValue: null },
     pricing: mv({ itemTotal: iv(150), discount: iv(0), gstPercent: iv(5), gst: iv(7), packaging: iv(15), delivery: iv(0), total: iv(172) }),
     payment: mv({ method: sv('upi'), upiVpa: sv('YOUR_UPI_ID@bank'), payeeName: sv('Daily Healthy Kitchen'), utr: { nullValue: null } }),
-    statusHistory: lv([mv({ status: sv('payment_submitted'), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } })]),
+    statusHistory: lv([mv({ status: sv(status), at: tv(nowIso()), by: sv('customer'), note: { nullValue: null } })]),
     adminNote: { nullValue: null },
     rejectReason: { nullValue: null },
   };
@@ -395,11 +395,16 @@ async function main() {
     step('pay page shows ₹960', payBody.includes('₹960'));
     step('UPI placeholder handled (demo VPA)', payBody.includes('YOUR_UPI_ID@bank') || payBody.includes('demo'));
 
-    await page.getByRole('button', { name: /I have paid/i }).click();
+    // Pay page must NOT auto-navigate away before the customer confirms.
+    await page.waitForTimeout(3000);
+    step('pay page does not auto-navigate', page.url().includes(`/pay/${orderId}`));
+
+    await page.getByRole('button', { name: /I HAVE PAID/i }).click();
+    await page.getByRole('button', { name: /^SKIP$/i }).click();
     await page.waitForURL('**/done', { timeout: 15000 });
-    await page.waitForSelector('text=ORDER DONE', { timeout: 15000 });
+    await page.waitForSelector('text=PAYMENT SUBMITTED', { timeout: 15000 });
     const doneBody = await page.locator('body').innerText();
-    step('Order Done screen', doneBody.includes('ORDER DONE'));
+    step('Order Done screen (prepaid)', doneBody.includes('PAYMENT SUBMITTED'));
     step('Order Done total ₹960', doneBody.includes('Total: ₹960'));
     step('Order ID shown', doneBody.includes(orderId));
     await page.screenshot({ path: 'e2e-4-order-done.png' });
