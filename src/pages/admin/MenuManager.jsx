@@ -7,9 +7,10 @@ import { useToast } from '../../components/Toast.jsx';
 import Modal from '../../components/Modal.jsx';
 import { Spinner } from '../../components/Loading.jsx';
 import { subscribeMenu, saveMenu, loadDefaultMenu, MenuConflictError } from '../../services/menuService.js';
-import { validateHttpsUrl, validateIntRange } from '../../lib/validators.js';
+import { validateImageSource, validateIntRange } from '../../lib/validators.js';
 import { logAdminAction } from '../../services/adminService.js';
 import { useAdmin } from '../../admin/AdminGuard.jsx';
+import { applyDefaultImages } from '../../data/defaultImages.js';
 
 // ~800 KB Firestore doc soft limit (section 7.6).
 const SIZE_WARN = 800 * 1024;
@@ -26,6 +27,8 @@ export default function MenuManager() {
   const [itemModal, setItemModal] = useState(null); // {…newItem} or editing
   const [catModal, setCatModal] = useState(null);
   const [sizeWarn, setSizeWarn] = useState(false);
+  const [applyPlan, setApplyPlan] = useState(null); // pending "Apply default images"
+  const [applying, setApplying] = useState(false);
   const expectedVersion = useRef(null);
 
   useEffect(() => {
@@ -89,6 +92,54 @@ export default function MenuManager() {
       show('Default menu, settings and coupons loaded.', 'success');
     } catch (err) {
       show(err?.message || 'Could not load the default menu.', 'error');
+    }
+  }
+
+  /**
+   * “Apply default images” — fills bundled photos into items/categories that
+   * have none (or only the neutral placeholder). Anything the owner set
+   * (https URL or another /images/… path) is never touched. The change is
+   * saved with the normal saveMenu() transaction, so versioning and the
+   * Firestore rules stay exactly as they are.
+   */
+  function planApplyDefaultImages() {
+    if (!draft || applying) return;
+    const plan = applyDefaultImages(draft);
+    if (plan.itemCount === 0 && plan.categoryCount === 0) {
+      show('Every item already has a photo — nothing to fill in.', 'info');
+      return;
+    }
+    setApplyPlan(plan);
+  }
+
+  async function confirmApplyDefaultImages() {
+    if (!applyPlan || applying) return;
+    setApplying(true);
+    try {
+      const next = applyPlan.menu;
+      await saveMenu(next, expectedVersion.current);
+      expectedVersion.current = (expectedVersion.current || 0) + 1;
+      setDraft(next);
+      setDirty(false);
+      await logAdminAction({
+        adminUid: admin.uid,
+        action: 'menu:applyDefaultImages',
+        detail: `${applyPlan.itemCount} items, ${applyPlan.categoryCount} categories`,
+      });
+      show(
+        `Added ${applyPlan.itemCount} item photos and ${applyPlan.categoryCount} category photos.`,
+        'success'
+      );
+      setApplyPlan(null);
+    } catch (err) {
+      if (err instanceof MenuConflictError || err?.name === 'MenuConflictError') {
+        setConflict(true);
+        show('Menu was changed elsewhere. Reload.', 'error');
+      } else {
+        show(err?.message || 'Could not apply the default images.', 'error');
+      }
+    } finally {
+      setApplying(false);
     }
   }
 
@@ -180,7 +231,16 @@ export default function MenuManager() {
             {draft.categories.length} categories · {draft.items.length} items · v{draft.version}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={planApplyDefaultImages}
+            disabled={applying}
+            className="rounded-full border-2 border-primary bg-white text-primary font-extrabold text-xs px-5 min-h-[44px] hover:bg-mint disabled:opacity-60"
+            title="Fill food photos into items that have no image yet"
+          >
+            Apply default images
+          </button>
           {dirty && (
             <>
               <button
@@ -390,14 +450,12 @@ export default function MenuManager() {
             <Field label="Name" value={catModal.name} onChange={(v) => setCatModal({ ...catModal, name: v })} />
             <Field label="Emoji" value={catModal.emoji} onChange={(v) => setCatModal({ ...catModal, emoji: v })} />
             <Field
-              label="Image URL (https://)"
+              label="Image URL (https:// link or /images/… path)"
               value={catModal.image}
               onChange={(v) => setCatModal({ ...catModal, image: v })}
-              error={catModal.image ? validateHttpsUrl(catModal.image) : null}
+              error={catModal.image ? validateImageSource(catModal.image) : null}
             />
-            {catModal.image && !validateHttpsUrl(catModal.image) && (
-              <img src={catModal.image} alt="Preview" className="w-24 h-24 rounded-2xl object-cover border border-hairline" />
-            )}
+            <ImagePreview value={catModal.image} alt={`${catModal.name || 'Category'} preview`} />
             <label className="flex items-center gap-2 text-sm font-bold text-ink">
               <input
                 type="checkbox"
@@ -478,11 +536,12 @@ export default function MenuManager() {
               </select>
             </div>
             <Field
-              label="Image URL (optional, https://)"
+              label="Image URL (optional: https:// link or /images/… path)"
               value={itemModal.image || ''}
               onChange={(v) => setItemModal({ ...itemModal, image: v })}
-              error={itemModal.image ? validateHttpsUrl(itemModal.image) : null}
+              error={itemModal.image ? validateImageSource(itemModal.image) : null}
             />
+            <ImagePreview value={itemModal.image} alt={`${itemModal.name || 'Item'} preview`} />
             <div className="flex flex-wrap gap-4">
               <label className="flex items-center gap-2 text-sm font-bold text-ink">
                 <input
@@ -548,11 +607,96 @@ export default function MenuManager() {
           </div>
         )}
       </Modal>
+
+      {/* “Apply default images” confirmation */}
+      <Modal open={Boolean(applyPlan)} onClose={() => (applying ? null : setApplyPlan(null))} title="Apply default images">
+        {applyPlan && (
+          <div className="space-y-4">
+            <p className="text-sm text-ink">
+              This will add the food photos that come with the app to{' '}
+              <strong>{applyPlan.itemCount}</strong> {applyPlan.itemCount === 1 ? 'item' : 'items'} and{' '}
+              <strong>{applyPlan.categoryCount}</strong> {applyPlan.categoryCount === 1 ? 'category' : 'categories'}.
+            </p>
+            <p className="text-sm text-muted">
+              Only empty or placeholder images are replaced. Photos you set yourself (an https link or your own
+              /images/… path) are never overwritten. The menu is saved immediately with the normal version check.
+            </p>
+            {(applyPlan.itemNames.length > 0 || applyPlan.categoryNames.length > 0) && (
+              <div className="rounded-2xl bg-cream border border-hairline p-3 max-h-48 overflow-y-auto">
+                <ul className="text-xs text-ink space-y-1">
+                  {applyPlan.categoryNames.map((n) => (
+                    <li key={`c-${n}`}>• {n} <span className="text-muted">(category photo)</span></li>
+                  ))}
+                  {applyPlan.itemNames.map((n) => (
+                    <li key={`i-${n}`}>• {n}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {dirty && (
+              <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-2xl p-3">
+                You have unsaved edits on this page — they will be saved too.
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setApplyPlan(null)}
+                disabled={applying}
+                className="flex-1 rounded-full border-2 border-hairline bg-white text-muted font-extrabold text-sm min-h-[48px] disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmApplyDefaultImages}
+                disabled={applying}
+                className="flex-1 rounded-full bg-primary text-white font-extrabold text-sm min-h-[48px] hover:bg-deep disabled:opacity-60"
+              >
+                {applying ? 'Applying…' : `Apply to ${applyPlan.itemCount + applyPlan.categoryCount}`}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
 
 /* ---- small pieces ---- */
+
+/** Live preview for an admin-entered image (https URL or /images/… path). */
+function ImagePreview({ value, alt }) {
+  const [failed, setFailed] = useState(false);
+  const v = String(value || '').trim();
+
+  useEffect(() => {
+    setFailed(false);
+  }, [v]);
+
+  if (!v) return null;
+
+  if (failed) {
+    return (
+      <p className="text-xs font-bold text-red-600">
+        That image could not be loaded — check the URL or the /images/… path.
+      </p>
+    );
+  }
+
+  return (
+    <img
+      src={v}
+      alt={alt}
+      width={96}
+      height={96}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="w-24 h-24 rounded-2xl object-cover border border-hairline bg-mint"
+    />
+  );
+}
 
 function IconBtn({ label, onClick, children }) {
   return (

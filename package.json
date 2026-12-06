@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "images:optimize": "node tools/optimize-images.mjs"
   },
   "dependencies": {
     "firebase": "^10.14.1",
@@ -23,6 +24,7 @@
     "autoprefixer": "^10.4.20",
     "playwright": "^1.65.2",
     "postcss": "^8.4.49",
+    "sharp": "^0.35.6",
     "tailwindcss": "^3.4.15",
     "vite": "^5.4.11",
     "vitest": "^2.1.8"

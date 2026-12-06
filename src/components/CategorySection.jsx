@@ -25,10 +25,11 @@ export default function CategorySection({ category, items, sectionRef }) {
         </div>
         <img
           src={src}
-          alt=""
+          alt={`${category.name} photo`}
           width={140}
           height={140}
           loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
           className="w-24 h-24 sm:w-[140px] sm:h-[140px] rounded-[22px] object-cover border border-white/40 shrink-0"
         />

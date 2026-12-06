@@ -13,6 +13,8 @@ import { useMenu } from '../../context/MenuContext.jsx';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import StepperButton from '../../components/StepperButton.jsx';
+import FoodImage from '../../components/FoodImage.jsx';
+import { resolveItemImage } from '../../services/imageService.js';
 import { IconArrowLeft, IconPlus } from '../../components/icons.jsx';
 import { rupees, itemsLabel } from '../../lib/format.js';
 import { calculateTotals, isPincodeDeliverable, minOrderFor } from '../../lib/pricing.js';
@@ -38,6 +40,10 @@ export default function Cart() {
   const { resolved, count, itemTotal, setQty, clear, hasUnavailable } = useCart();
   const { settings } = useSettings();
   const { menu, items: menuItems } = useMenu();
+  const categoryById = useMemo(
+    () => new Map((menu?.categories || []).map((c) => [c.id, c])),
+    [menu]
+  );
   const { user, profile, isVerified } = useAuth();
   const { show } = useToast();
   const navigate = useNavigate();
@@ -406,12 +412,11 @@ export default function Cart() {
       <ul className="mt-5 space-y-3">
         {resolved.map(({ item, qty, lineTotal }) => (
           <li key={item.id} className="bg-white rounded-[28px] shadow-card p-4 flex gap-3.5 items-center">
-            <img
-              src={item.image || `/images/category-${item.categoryId}.jpg`}
-              alt=""
+            <FoodImage
+              src={resolveItemImage(item, categoryById.get(item.categoryId))}
+              alt={item.name}
               width={100}
               height={100}
-              loading="lazy"
               className="w-[76px] h-[76px] sm:w-[100px] sm:h-[100px] rounded-[14px] object-cover shrink-0 bg-mint"
             />
             <div className="flex-1 min-w-0">

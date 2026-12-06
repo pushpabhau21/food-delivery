@@ -30,6 +30,7 @@ export default function BestSellerCard({ item, category }) {
         width={240}
         height={160}
         loading="lazy"
+        decoding="async"
         onError={() => setImgFailed(true)}
         className="w-full h-[160px] object-cover"
       />

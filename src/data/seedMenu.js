@@ -1,6 +1,12 @@
 // Default menu seed (section 5) — 21 categories, 109 items, exact prices
 // and spellings. Item names are stored in Title Case and displayed uppercase
 // via CSS. `bestSeller` items are marked ★.
+//
+// Photos: the bundled /images/… paths come from data/defaultImages.js and are
+// written into the SAME `image` field the admin editor already uses. Dishes
+// with no photo keep image: '' and fall back to their category photo.
+
+import { DEFAULT_CATEGORY_IMAGES, DEFAULT_MENU_IMAGES } from './defaultImages.js';
 
 export const SEED_CATEGORIES = [
   { slug: 'fresh-pizza', name: 'Fresh Pizza', emoji: '🍕' },
@@ -177,7 +183,8 @@ export const SEED_ITEMS = RAW_ITEMS.map(([slug, name, price, bestSeller, jain]) 
   available: true,
   bestSeller: Boolean(bestSeller),
   jain: Boolean(jain),
-  image: '', // optional https:// URL; falls back to the category image
+  // Bundled dish photo when we have one; otherwise empty → category photo.
+  image: DEFAULT_MENU_IMAGES[itemId(slug, name)] || '',
 }));
 
 export const SEED_CATEGORIES_FULL = SEED_CATEGORIES.map((c, i) => ({
@@ -185,7 +192,8 @@ export const SEED_CATEGORIES_FULL = SEED_CATEGORIES.map((c, i) => ({
   slug: c.slug,
   name: c.name,
   emoji: c.emoji,
-  image: `/images/category-${c.slug}.jpg`,
+  // Real food photo when bundled; otherwise the legacy generated tile.
+  image: DEFAULT_CATEGORY_IMAGES[c.slug] || `/images/category-${c.slug}.jpg`,
   active: true,
   order: i,
 }));

@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { useMenu } from '../../context/MenuContext.jsx';
+import FoodImage from '../../components/FoodImage.jsx';
+import { resolveItemImage } from '../../services/imageService.js';
 import { useToast } from '../../components/Toast.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { EmptyState, Spinner } from '../../components/Loading.jsx';
@@ -14,7 +16,7 @@ import { subscribeMyOrders, cancelMyUnpaidOrder } from '../../services/orderServ
 
 export default function Orders() {
   const { user } = useAuth();
-  const { itemById } = useMenu();
+  const { itemById, categoryById } = useMenu();
   const { add, clear } = useCart();
   const { show } = useToast();
   const navigate = useNavigate();
@@ -98,9 +100,9 @@ export default function Orders() {
             const qty = (order.items || []).reduce((n, i) => n + i.qty, 0);
             const first = order.items?.[0];
             const firstItem = first ? itemById.get(first.itemId) : null;
-            const thumb =
-              firstItem?.image ||
-              (first ? `/images/category-${String(first.itemId).split('--')[0]}.jpg` : '/images/placeholder.jpg');
+            const thumb = firstItem
+              ? resolveItemImage(firstItem, categoryById.get(firstItem.categoryId))
+              : '/images/placeholder.jpg';
             return (
               <li key={order.orderId} className="bg-white rounded-[28px] shadow-card p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -112,12 +114,11 @@ export default function Orders() {
                 </div>
 
                 <div className="flex items-center gap-3 mt-4">
-                  <img
+                  <FoodImage
                     src={thumb}
-                    alt=""
+                    alt={firstItem?.name || 'Order items'}
                     width={44}
                     height={44}
-                    loading="lazy"
                     className="w-[44px] h-[44px] rounded-full object-cover bg-mint shrink-0"
                   />
                   <p className="text-[19px] text-muted">

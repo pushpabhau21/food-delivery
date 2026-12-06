@@ -46,6 +46,7 @@ export default function KitchenCarousel() {
               width={320}
               height={240}
               loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
             <figcaption className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/80 to-transparent text-white">
