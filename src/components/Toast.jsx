@@ -8,9 +8,9 @@ export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null); // { message, tone }
   const timerRef = useRef(null);
 
-  const show = useCallback((message, tone = 'info') => {
+  const show = useCallback((message, tone = 'info', detail = '') => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
-    setToast({ message, tone, id: Date.now() });
+    setToast({ message, tone, detail, id: Date.now() });
     timerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
@@ -30,6 +30,7 @@ export function ToastProvider({ children }) {
             }`}
           >
             {toast.message}
+            {toast.detail && <div className="mt-1 text-xs font-normal text-gray-200">{toast.detail}</div>}
           </div>
         )}
       </div>

@@ -12,6 +12,7 @@ import { useAuth } from './auth/AuthProvider.jsx';
 import { needsLogin, postLoginPath } from './lib/authHelpers.js';
 import CustomerLayout from './components/CustomerLayout.jsx';
 import { Spinner } from './components/Loading.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { isFirebaseConfigured } from './firebase.js';
 
 import Login from './pages/customer/Login.jsx';
@@ -63,9 +64,11 @@ function ConfigNotice() {
 }
 
 export default function App() {
+  const location = useLocation();
   return (
     <>
       <ConfigNotice />
+      <ErrorBoundary key={location.pathname}>
       <Routes>
         {/* Admin area: own layout, lazy chunk */}
         <Route
@@ -110,6 +113,7 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
     </>
   );
 }

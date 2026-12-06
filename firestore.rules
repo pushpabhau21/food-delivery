@@ -23,7 +23,7 @@ rules_version = '2';
 //   and re-checked visually by the admin panel (README "Security notes").
 // - The anti-spam handshake: order creation must be batched with
 //   users/{uid}.lastOrderAt = request.time, and the PREVIOUS lastOrderAt must
-//   be missing or at least 20 seconds old.
+//   be missing or at least 10 seconds old.
 // ---------------------------------------------------------------------------
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -159,12 +159,12 @@ service cloud.firestore {
     }
 
     // The Firestore client SDK refuses serverTimestamp() inside arrays, so
-    // history entries carry Timestamp.now() from the device. Rules accept a
-    // value that is not in the future and at most 5 minutes old (clock skew).
+    // history entries carry Timestamp.now() from the device. Rules accept
+    // values within 10 minutes of server time in either direction (clock skew).
     function freshHistoryTime(t) {
       return t is timestamp
-        && t <= request.time
-        && (request.time - t) <= duration.value(5, 'm');
+        && t <= request.time + duration.value(10, 'm')
+        && t >= request.time - duration.value(10, 'm');
     }
 
     function validHistoryAtCreate(h, status) {
@@ -179,12 +179,12 @@ service cloud.firestore {
 
     // Anti-spam: the batch MUST also write users/{uid}.lastOrderAt =
     // request.time (getAfter), and the value BEFORE this request must be
-    // missing or at least 20 seconds old (get). One order per 20 s per user.
+    // missing or at least 10 seconds old (get). One order per 10 s per user.
     function orderRateLimitOk() {
       let path = /databases/$(database)/documents/users/$(request.auth.uid);
       let previous = get(path).data.get('lastOrderAt', null);
       return getAfter(path).data.lastOrderAt == request.time
-        && (previous == null || previous + duration.value(20, 's') <= request.time);
+        && (previous == null || previous + duration.value(10, 's') <= request.time);
     }
 
     // ---- allowed status transitions (section 6.6) -----------------------
@@ -321,7 +321,11 @@ service cloud.firestore {
 
       // Customers may edit only their own limited fields. lastOrderAt may
       // only be left alone or set to request.time (the checkout batch) —
-      // it can never be rewound to bypass the 20-second order rate limit.
+      // it can never be rewound to bypass the 10-second order rate limit.
+      allow update: if isSelf(uid) && isCustomer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastOrderAt'])
+        && request.resource.data.lastOrderAt == request.time;
+
       allow update: if isSelf(uid) && isCustomer()
         && validProfile(request.resource.data)
         && request.resource.data.get('email', null) == resource.data.get('email', null)

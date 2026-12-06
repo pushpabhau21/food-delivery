@@ -38,7 +38,7 @@ export default function Cart() {
   const { resolved, count, itemTotal, setQty, clear, hasUnavailable } = useCart();
   const { settings } = useSettings();
   const { menu, items: menuItems } = useMenu();
-  const { user, profile, isVerified } = useAuth();
+  const { user, profile, isVerified, ensureProfile } = useAuth();
   const { show } = useToast();
   const navigate = useNavigate();
 
@@ -299,13 +299,30 @@ export default function Cart() {
           utr: null,
         },
         // Timestamp.now() (not serverTimestamp()): the SDK forbids sentinels
-        // inside arrays; rules accept ≤5 min of clock skew (freshHistoryTime).
+        // inside arrays; rules accept 10 minutes of clock skew (freshHistoryTime).
         statusHistory: [{ status, at: Timestamp.now(), by: 'customer', note: null }],
         adminNote: null,
         rejectReason: null,
       };
 
-      const orderId = await orderService.createOrder({ uid: user.uid, order });
+      let orderId;
+      try {
+        orderId = await orderService.createOrder({ uid: user.uid, order });
+      } catch (err) {
+        if (err?.code !== 'permission-denied') throw err;
+        // A denied Firestore commit is atomic and has not created an order.
+        // Refresh a potentially stale verification claim and retry only once.
+        await user.reload();
+        await user.getIdToken(true);
+        if (!user.emailVerified) {
+          const verificationError = new Error('Please verify your email and sign in again before ordering.');
+          verificationError.code = 'email-not-verified';
+          verificationError.step = err.step;
+          throw verificationError;
+        }
+        await ensureProfile(user);
+        orderId = await orderService.createOrder({ uid: user.uid, order });
+      }
 
       // Keep the profile phone current so the admin can always see it.
       try {
@@ -337,10 +354,15 @@ export default function Cart() {
     } catch (err) {
       console.error(err);
       show(
-        err?.code === 'permission-denied'
-          ? 'Your order was not saved. Please try again in a moment.'
-          : 'Could not place your order. Please try again.',
-        'error'
+        err?.code === 'email-not-verified'
+          ? 'Please verify your email and sign in again before ordering.'
+          : err?.code === 'permission-denied'
+            ? 'Your order was not saved because access was denied. Please contact the store.'
+            : err?.code === 'unavailable' || err?.code === 'auth/network-request-failed'
+              ? 'Could not connect. Check your internet connection and try again.'
+              : 'Could not place your order. Please try again.',
+        'error',
+        `Error code: ${err?.code || 'unknown'} · step: ${err?.step || 'checkout'}`
       );
     } finally {
       setSaving(false);
