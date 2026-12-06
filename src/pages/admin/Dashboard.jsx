@@ -26,8 +26,7 @@ export default function Dashboard() {
 
   const data = useMemo(() => {
     if (!orders) return null;
-    const valid = orders.filter((o) => o.status !== 'cancelled' && o.status !== 'rejected');
-
+const valid = orders.filter((o) => o.status !== 'cancelled' && o.status !== 'rejected' && o.status !== 'awaiting_payment');
     // "Today" in the store timezone (Asia/Kolkata).
     const todayKey = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata',
@@ -50,6 +49,7 @@ export default function Dashboard() {
     const todays = valid.filter((o) => dayKey(o.createdAt) === todayKey);
     const revenueToday = todays.reduce((n, o) => n + Number(o.pricing?.total || 0), 0);
     const pending = orders.filter((o) => o.status === 'payment_submitted' || o.status === 'placed').length;
+        const unpaid = orders.filter((o) => o.status === 'awaiting_payment').length;
     const aov = valid.length > 0 ? Math.round(valid.reduce((n, o) => n + Number(o.pricing?.total || 0), 0) / valid.length) : 0;
 
     // Last-7-days buckets (store timezone), oldest → newest.

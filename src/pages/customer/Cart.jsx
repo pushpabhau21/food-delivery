@@ -260,8 +260,8 @@ export default function Cart() {
         return;
       }
 
-      // (c) Create the order.
-      const status = paymentMode === 'cod' ? 'placed' : 'payment_submitted';
+      // (c) Create the order.const status = paymentMode === 'cod' ? 'placed' : 'awaiting_payment';
+      
       const activeUpi = (settings.payments?.upiAccounts || []).find((a) => a.active) || null;
 
       const order = {

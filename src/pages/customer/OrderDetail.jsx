@@ -32,7 +32,19 @@ export default function OrderDetail() {
     );
     return unsub;
   }, [orderId, user]);
-
+    async function cancelUnpaid() {
+    if (cancelBusy) return;
+    setCancelBusy(true);
+    try {
+      await cancelMyUnpaidOrder({ orderId: order.orderId });
+      show('Order cancelled.', 'success');
+      setCancelOpen(false);
+    } catch (err) {
+      show(err?.message || 'Could not cancel the order.', 'error');
+    } finally {
+      setCancelBusy(false);
+    }
+  }
   if (order === undefined) return <Spinner label="Loading order…" />;
   if (order === null) {
     return (
@@ -44,7 +56,7 @@ export default function OrderDetail() {
       </div>
     );
   }
-
+  const isUnpaid = order.status === 'awaiting_payment';
   const isCancelled = order.status === 'cancelled' || order.status === 'rejected';
   const isCod = order.payment?.method === 'cod';
   const steps = isCod ? TIMELINE_STEPS_COD : TIMELINE_STEPS;
@@ -152,7 +164,28 @@ export default function OrderDetail() {
           </button>
         </div>
       )}
-
+            <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this order?">
+        <p className="text-sm text-muted">
+          Order <strong className="text-ink">{order.orderId}</strong> has not been paid yet. Cancel it?
+        </p>
+        <div className="flex gap-3 mt-5">
+          <button
+            type="button"
+            onClick={() => setCancelOpen(false)}
+            className="flex-1 min-h-[48px] rounded-full border-2 border-hairline font-extrabold text-sm text-muted"
+          >
+            No, keep it
+          </button>
+          <button
+            type="button"
+            onClick={cancelUnpaid}
+            disabled={cancelBusy}
+            className="flex-1 min-h-[48px] rounded-full bg-red-600 text-white font-extrabold text-sm disabled:opacity-50"
+          >
+            {cancelBusy ? 'Cancelling…' : 'Yes, cancel'}
+          </button>
+        </div>
+      </Modal>
       {/* Items card */}
       <section className="bg-white rounded-[28px] shadow-card p-[22px] mt-4" aria-label="Items">
         <h2 className="font-display font-extrabold text-[22px] text-ink">Items</h2>
