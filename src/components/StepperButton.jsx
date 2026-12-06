@@ -1,22 +1,19 @@
-// StepperButton — the green `− N +` pill used on menu rows, best-seller
-// cards and the cart page. Minimum 0 (going to 0 removes the item).
+// StepperButton — quantity pill. variant 'green' (menu rows: solid primary,
+// white text) or 'beige' (cart page). Minimum 0 (0 removes the item).
 
-export default function StepperButton({ qty, onChange, size = 'md', label = 'quantity' }) {
-  const btn =
-    size === 'sm'
-      ? 'w-7 h-7 text-base'
-      : 'w-9 h-9 text-lg';
+export default function StepperButton({ qty, onChange, size = 'md', label = 'quantity', variant = 'green' }) {
+  const btn = size === 'sm' ? 'w-8 h-8 text-base' : 'w-9 h-10 text-lg';
+  const shell =
+    variant === 'beige'
+      ? 'bg-beige text-primary border border-hairline rounded-[14px]'
+      : 'bg-primary text-white rounded-full';
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex items-center gap-1 bg-mint text-primary rounded-full p-1 select-none"
-    >
+    <div role="group" aria-label={label} className={`inline-flex items-center gap-1 p-1 select-none ${shell}`}>
       <button
         type="button"
         aria-label="Decrease quantity"
         onClick={() => onChange(qty - 1)}
-        className={`${btn} rounded-full grid place-items-center font-bold hover:bg-white/70 transition-colors`}
+        className={`${btn} rounded-full grid place-items-center font-bold hover:bg-white/25 transition-colors`}
       >
         −
       </button>
@@ -27,7 +24,7 @@ export default function StepperButton({ qty, onChange, size = 'md', label = 'qua
         type="button"
         aria-label="Increase quantity"
         onClick={() => onChange(qty + 1)}
-        className={`${btn} rounded-full grid place-items-center font-bold hover:bg-white/70 transition-colors`}
+        className={`${btn} rounded-full grid place-items-center font-bold hover:bg-white/25 transition-colors`}
       >
         +
       </button>

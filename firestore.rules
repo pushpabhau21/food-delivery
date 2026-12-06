@@ -5,8 +5,15 @@ rules_version = '2';
 // Default: deny everything not listed below.
 //
 // Design notes (why the rules look the way they do):
-// - isAdmin() requires BOTH an admins/{uid} document AND the password
-//   sign-in provider, so anonymous customer accounts can never act as admin.
+// - isAdmin() requires the password sign-in provider AND an admins/{uid}
+//   document whose role is 'owner' or 'staff'. A document with role
+//   'removed' (or any other value) grants NOTHING — a removed team member
+//   loses access on the very next Firestore call. Anonymous and other
+//   customer accounts can never act as admin.
+// - isCustomer() (Part C) requires a Google or email/password account with
+//   a verified email. Anonymous users can only read the two public
+//   storefront documents (menu/current, settings/store). Admins do NOT
+//   need a verified email (isAdmin() above is unaffected).
 // - Orders are readable only by their owner or an admin; `list` is allowed
 //   only when the query is constrained to uid == the caller (Firestore rules
 //   evaluate a query against its POTENTIAL result set, so a where('uid','==',
@@ -29,12 +36,21 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && request.auth.token.firebase.sign_in_provider == 'password'
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['owner', 'staff'];
     }
 
     function isOwner() {
-      return isAdmin()
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    // A real customer account: Google or email/password, with a verified email.
+    // Anonymous users can only read public storefront data.
+    function isCustomer() {
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password']
+        && request.auth.token.email_verified == true;
     }
 
     function isSelf(uid) {
@@ -42,8 +58,9 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      return d.keys().hasOnly(['name', 'phone', 'preferences', 'createdAt', 'lastOrderAt'])
+      return d.keys().hasOnly(['name', 'phone', 'email', 'preferences', 'createdAt', 'lastOrderAt'])
         && (!('name' in d) || (d.name is string && d.name.size() <= 60))
+        && (!('email' in d) || (d.email is string && d.email.size() <= 254))
         && (!('phone' in d) || (d.phone is string && (d.phone == '' || d.phone.matches('^[6-9][0-9]{9}$'))))
         && (!('preferences' in d) || (d.preferences is map
               && d.preferences.keys().hasOnly(['jain'])
@@ -180,7 +197,9 @@ service cloud.firestore {
 
     // ======================= settings/store =======================
     match /settings/store {
-      allow read: if signedIn();
+      // Public storefront data (opening hours, contact, UPI payee): readable
+      // by everyone, including signed-out guests. Writes stay owner-only.
+      allow read: if true;
 
       allow write: if isOwner()
         && request.resource.data.keys().hasOnly([
@@ -215,7 +234,9 @@ service cloud.firestore {
 
     // ======================= menu/current =======================
     match /menu/current {
-      allow read: if signedIn();
+      // Public storefront data (menu and prices): readable by everyone,
+      // including signed-out guests. Writes stay owner-only.
+      allow read: if true;
 
       allow write: if isOwner()
         && request.resource.data.keys().hasOnly(['categories', 'items', 'version', 'updatedAt'])
@@ -231,13 +252,13 @@ service cloud.firestore {
     // ======================= coupons =======================
     match /coupons/{code} {
       // Exact-code lookups only (hidden coupons cannot be discovered).
-      allow get: if signedIn();
+      allow get: if isCustomer();
 
       // Admins may list everything. Customers may list ONLY when the query
       // is constrained to visible == true (rules evaluate the query against
       // its potential result set, so an unconstrained list is denied).
       allow list: if isAdmin()
-        || (signedIn() && resource.data.visible == true);
+        || (isCustomer() && resource.data.visible == true);
 
       allow create, update, delete: if isOwner()
         && code.matches('^[A-Z0-9_-]{3,20}$')
@@ -265,11 +286,13 @@ service cloud.firestore {
 
     // ======================= users =======================
     match /users/{uid} {
-      allow read: if isSelf(uid) || isAdmin();
+      allow read: if isAdmin() || (isSelf(uid) && isCustomer());
 
-      // Created by the login screen (name + createdAt) or the checkout batch.
-      allow create: if isSelf(uid)
+      // Created by the login screen (name + email + createdAt) once the
+      // account's email is verified, or the checkout batch.
+      allow create: if isSelf(uid) && isCustomer()
         && validProfile(request.resource.data)
+        && request.resource.data.get('email', request.auth.token.email) == request.auth.token.email
         && request.resource.data.keys().hasAll(['name', 'createdAt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
@@ -280,8 +303,9 @@ service cloud.firestore {
       // Customers may edit only their own limited fields. lastOrderAt may
       // only be left alone or set to request.time (the checkout batch) —
       // it can never be rewound to bypass the 20-second order rate limit.
-      allow update: if isSelf(uid)
+      allow update: if isSelf(uid) && isCustomer()
         && validProfile(request.resource.data)
+        && request.resource.data.get('email', null) == resource.data.get('email', null)
         && resource.data.createdAt == request.resource.data.createdAt
         && (
           !('lastOrderAt' in request.resource.data)
@@ -297,14 +321,14 @@ service cloud.firestore {
 
       // Saved addresses — that user only, all operations.
       match /addresses/{addressId} {
-        allow read, write: if isSelf(uid);
+        allow read, write: if isSelf(uid) && isCustomer();
       }
     }
 
     // ======================= orders =======================
     match /orders/{orderId} {
       // ---- create (customer, batched with the rate-limit handshake) ----
-      allow create: if signedIn()
+      allow create: if isCustomer()
         && request.resource.data.uid == request.auth.uid
         && validOrderKeys(request.resource.data)
         && orderId.matches('^DHK-[A-HJ-NP-Z2-9]{6}$')
@@ -331,14 +355,14 @@ service cloud.firestore {
       // document reveals nothing but its absence; existing documents still
       // require the uid to match (or an admin).
       allow get: if isAdmin()
-        || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
+        || (isCustomer() && (resource == null || resource.data.uid == request.auth.uid));
 
       // List is only allowed when the query is pinned to the caller's uid
       // (Firestore checks the query's potential result set), or for admins.
-      allow list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin() || (isCustomer() && resource.data.uid == request.auth.uid);
 
       // ---- update: customer may ONLY submit a UTR, once ----
-      allow update: if signedIn()
+      allow update: if isCustomer()
         && resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payment'])
         && resource.data.status == 'payment_submitted'
@@ -384,13 +408,30 @@ service cloud.firestore {
 
       // Writes require an EXISTING owner (get() sees the pre-write state),
       // so the very first owner can only be created in the Firebase console.
-      allow create, update, delete: if isOwner()
+      // An owner can never demote/remove/delete THEMSELVES (lock-out guard):
+      // an update to your own document must keep role == 'owner'.
+      allow create: if isOwner()
         && request.resource.data.keys().hasOnly(['role', 'email', 'name', 'createdAt'])
         && request.resource.data.role in ['owner', 'staff', 'removed']
         && (request.resource.data.email == null
               || (request.resource.data.email is string && request.resource.data.email.size() <= 200))
         && (request.resource.data.name == null
-              || (request.resource.data.name is string && request.resource.data.name.size() <= 60));
+              || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt is timestamp);
+
+      allow update: if isOwner()
+        && request.resource.data.keys().hasOnly(['role', 'email', 'name', 'createdAt'])
+        && request.resource.data.role in ['owner', 'staff', 'removed']
+        && (request.resource.data.email == null
+              || (request.resource.data.email is string && request.resource.data.email.size() <= 200))
+        && (request.resource.data.name == null
+              || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt is timestamp)
+        && (uid != request.auth.uid || request.resource.data.role == 'owner');
+
+      // Hard-delete (request.resource.data is null on delete, so this needs
+      // its own branch): an owner may delete any team document except their own.
+      allow delete: if isOwner() && uid != request.auth.uid;
     }
 
     // ======================= adminLogs (audit trail) =======================
@@ -407,7 +448,7 @@ service cloud.firestore {
     // ======================= dataRequests =======================
     match /dataRequests/{requestId} {
       allow read: if isAdmin();
-      allow create: if signedIn()
+      allow create: if isCustomer()
         && request.resource.data.keys().hasOnly(['uid', 'name', 'phone', 'status', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'

@@ -22,8 +22,8 @@ export default function KitchenCarousel() {
     <section aria-label="Fresh from our kitchen">
       <div className="flex items-end justify-between gap-3 mb-3">
         <div>
-          <p className="text-[11px] font-extrabold tracking-[0.18em] text-primary uppercase">Real food • Real taste</p>
-          <h2 className="font-display font-extrabold text-xl sm:text-2xl text-ink mt-0.5">Fresh from our kitchen</h2>
+          <p className="text-[11px] font-extrabold tracking-[0.2em] text-primary uppercase">Real food • Real taste</p>
+          <h2 className="font-display font-extrabold text-[24px] text-ink mt-0.5">Fresh from our kitchen</h2>
         </div>
         <span className="text-muted text-sm font-bold whitespace-nowrap">Swipe →</span>
       </div>
@@ -38,7 +38,7 @@ export default function KitchenCarousel() {
         {slides.map((s, i) => (
           <figure
             key={s.id || i}
-            className="relative w-[260px] sm:w-[320px] shrink-0 snap-start rounded-3xl overflow-hidden shadow-card bg-deep aspect-[4/3]"
+            className="relative w-[300px] sm:w-[520px] shrink-0 snap-start rounded-[30px] overflow-hidden shadow-card bg-deep aspect-[16/9] sm:aspect-[2.6/1]"
           >
             <img
               src={s.image}
@@ -49,8 +49,8 @@ export default function KitchenCarousel() {
               className="w-full h-full object-cover"
             />
             <figcaption className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/80 to-transparent text-white">
-              <p className="font-display font-bold text-base leading-tight">{s.title}</p>
-              <p className="text-white/80 text-xs mt-0.5">{s.subtitle}</p>
+              <p className="font-display font-bold text-[20px] sm:text-[24px] leading-tight">{s.title}</p>
+              <p className="text-white/85 text-[13px] mt-0.5 truncate">{s.subtitle}</p>
             </figcaption>
           </figure>
         ))}
@@ -58,7 +58,7 @@ export default function KitchenCarousel() {
 
       <div className="flex justify-end gap-1.5 mt-2" aria-hidden="true">
         {slides.map((s, i) => (
-          <span key={s.id || i} className={`h-2 rounded-full transition-all ${i === index ? 'w-6 bg-white shadow' : 'w-2 bg-hairline'}`} />
+          <span key={s.id || i} className={`rounded-full transition-all ${i === index ? 'w-9 h-[6px] bg-primary' : 'w-2 h-2 bg-hairline'}`} />
         ))}
       </div>
     </section>

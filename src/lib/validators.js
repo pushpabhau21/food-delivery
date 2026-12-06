@@ -97,3 +97,46 @@ export function validateIntRange(raw, min, max, label = 'Value') {
   if (n < min || n > max) return `${label} must be between ${min} and ${max}.`;
   return null;
 }
+
+// ---- Account-mode validators (Part C) -------------------------------------
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function validateEmail(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return 'Please enter your email address.';
+  if (v.length > 254 || !EMAIL_REGEX.test(v)) return 'Enter a valid email address.';
+  return null;
+}
+
+export function validatePassword(raw) {
+  const v = String(raw || '');
+  if (v.length < 8) return 'Choose a password with at least 8 characters.';
+  return null;
+}
+
+// Team page (Part A2): UID pasted from Firebase Authentication.
+export const TEAM_UID_REGEX = /^[A-Za-z0-9]{20,128}$/;
+
+export function validateTeamUid(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return 'Please paste the UID from Firebase Authentication.';
+  if (!TEAM_UID_REGEX.test(v)) return 'That does not look like a Firebase UID (20–128 letters or digits).';
+  return null;
+}
+
+export function validateTeamRole(raw) {
+  return raw === 'owner' || raw === 'staff' ? null : 'Choose a valid role: owner or staff.';
+}
+
+export function validateTeamEmail(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return null; // optional on the Team page
+  return validateEmail(v);
+}
+
+export function validateTeamName(raw) {
+  const v = String(raw || '').trim();
+  if (v.length > 60) return 'Name must be 60 characters or fewer.';
+  return null;
+}

@@ -11,11 +11,13 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   getCountFromServer,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase.js';
+import { isAdminRole } from '../lib/authHelpers.js';
 
 export const adminRef = (uid) => doc(db, 'admins', uid);
 export const logsCol = () => collection(db, 'adminLogs');
@@ -24,8 +26,9 @@ export const dataRequestsCol = () => collection(db, 'dataRequests');
 
 /**
  * Verify the signed-in user is an admin (section 7.1).
- * Requires BOTH an admins/{uid} document AND the password provider —
- * anonymous customer accounts can never pass this check.
+ * Requires BOTH an admins/{uid} document with role 'owner' or 'staff' AND
+ * the password provider. A 'removed' (or any other) role returns null —
+ * a removed team member loses access here and in firestore.rules.
  * @returns {Promise<{uid:string, role:string, email:string, name:string}|null>}
  */
 export async function fetchAdminProfile() {
@@ -37,6 +40,7 @@ export async function fetchAdminProfile() {
   const snap = await getDoc(adminRef(user.uid));
   if (!snap.exists()) return null;
   const data = snap.data();
+  if (!isAdminRole(data.role)) return null;
   return { uid: user.uid, ...data };
 }
 
@@ -60,6 +64,7 @@ export async function fetchCustomers(search = '', pageSize = 100) {
     users = users.filter(
       (u) =>
         String(u.name || '').toLowerCase().includes(s) ||
+        String(u.email || '').toLowerCase().includes(s) ||
         String(u.phone || '').includes(s.replace(/\D/g, ''))
     );
   }
@@ -99,7 +104,9 @@ export async function fetchTeam() {
 
 /** Owner adds a staff member by pasting the UID created in the Firebase console. */
 export async function addTeamMember({ uid, role, email, name }) {
-  await updateDoc(adminRef(uid), {
+  // setDoc (create): the admins/{uid} document does not exist yet — the
+  // owner pastes the UID of a user already created in Firebase Authentication.
+  await setDoc(adminRef(uid), {
     role,
     email: email || '',
     name: name || '',
@@ -108,6 +115,11 @@ export async function addTeamMember({ uid, role, email, name }) {
 }
 
 export async function removeTeamMember(uid) {
+  // Lock-out protection (also enforced in firestore.rules + the Team UI):
+  // an owner can never remove themselves.
+  if (auth?.currentUser && uid === auth.currentUser.uid) {
+    throw new Error('You cannot remove yourself. Ask another owner to remove your access.');
+  }
   await updateDoc(adminRef(uid), { role: 'removed' });
 }
 

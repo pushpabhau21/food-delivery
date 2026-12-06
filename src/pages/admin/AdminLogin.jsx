@@ -1,7 +1,7 @@
 // Admin login (`/admin/login`) — Firebase Email/Password (section 7.1).
 // Generic error text; "Forgot password?" sends a reset email.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../../firebase.js';
@@ -15,6 +15,18 @@ export default function AdminLogin() {
   const [message, setMessage] = useState(null); // { tone, text }
   const navigate = useNavigate();
   const { recheck } = useAdmin();
+
+  // Already signed in but not an active owner/staff (e.g. role 'removed'):
+  // AdminGuard sends them here — explain plainly instead of a blank form.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth?.currentUser) return undefined;
+    let cancelled = false;
+    recheck().then((admin) => {
+      if (!cancelled && !admin) setMessage({ tone: 'error', text: 'You are not authorised.' });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function submit(e) {
     e.preventDefault();

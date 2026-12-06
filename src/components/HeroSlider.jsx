@@ -30,7 +30,7 @@ export default function HeroSlider({ onOrderNow }) {
 
   return (
     <div
-      className="relative rounded-hero overflow-hidden shadow-card bg-deep aspect-[16/11] sm:aspect-[16/7] lg:aspect-[16/6]"
+      className="relative rounded-[30px] overflow-hidden shadow-card bg-deep aspect-[4/3] sm:aspect-[21/10] lg:aspect-[21/9]"
       onTouchStart={(e) => {
         touchX.current = e.touches[0].clientX;
         setPaused(true);
@@ -63,17 +63,17 @@ export default function HeroSlider({ onOrderNow }) {
       ))}
       <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" aria-hidden="true" />
 
-      <div className="relative h-full flex flex-col justify-center gap-3 p-6 sm:p-10 max-w-2xl text-white">
-        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/95 grid place-items-center overflow-hidden shrink-0">
-          <Logo size={56} alt="Daily Healthy Kitchen" className="!w-full !h-full" />
+      <div className="relative h-full flex flex-col justify-end sm:justify-center gap-2.5 sm:gap-3 p-5 sm:p-10 max-w-2xl text-white">
+        <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-[18px] bg-white grid place-items-center overflow-hidden shrink-0">
+          <Logo size={80} alt="Daily Healthy Kitchen" className="!w-full !h-full" />
         </div>
-        <h1 className="font-display font-extrabold text-3xl sm:text-5xl leading-tight drop-shadow">{slide.heading}</h1>
-        <p className="text-white/85 text-sm sm:text-lg">{slide.subText}</p>
+        <h1 className="font-display font-extrabold text-[28px] sm:text-[46px] leading-[1.08] drop-shadow">{slide.heading}</h1>
+        <p className="text-white/90 text-sm sm:text-lg">{slide.subText}</p>
         <div className="flex flex-wrap gap-3 mt-2">
           <button
             type="button"
             onClick={onOrderNow}
-            className="rounded-full bg-white text-deep font-extrabold text-sm px-6 py-3 min-h-[44px] hover:bg-mint transition-colors"
+            className="rounded-[14px] bg-white text-deep font-extrabold text-sm uppercase tracking-wide px-6 h-[52px] inline-flex items-center hover:bg-mint transition-colors"
           >
             {slide.primaryCta || 'ORDER NOW'}
           </button>
@@ -81,7 +81,7 @@ export default function HeroSlider({ onOrderNow }) {
             href={waLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-full border-2 border-white/80 text-white font-extrabold text-sm px-6 py-3 min-h-[44px] hover:bg-white/15 transition-colors backdrop-blur-sm"
+            className="rounded-[14px] bg-white/15 border border-white/30 text-white font-extrabold text-sm uppercase tracking-wide px-6 h-[52px] inline-flex items-center hover:bg-white/25 transition-colors backdrop-blur-sm"
           >
             {slide.secondaryCta || 'CONTACT US'}
           </a>
@@ -98,8 +98,8 @@ export default function HeroSlider({ onOrderNow }) {
             aria-selected={i === index}
             aria-label={`Slide ${i + 1}`}
             onClick={() => go(i)}
-            className={`h-2 rounded-full transition-all ${
-              i === index ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
+            className={`rounded-full transition-all ${
+              i === index ? 'w-9 h-[6px] bg-white' : 'w-2 h-2 bg-white/50 hover:bg-white/80'
             }`}
           />
         ))}

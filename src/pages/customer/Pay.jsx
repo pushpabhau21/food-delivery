@@ -12,7 +12,7 @@ import { rupees } from '../../lib/format.js';
 import { buildUpiLink } from '../../lib/upi.js';
 import { subscribeOrder } from '../../services/orderService.js';
 import { Spinner } from '../../components/Loading.jsx';
-import { IconArrowLeft } from '../../components/icons.jsx';
+import { IconArrowLeft, IconBag, IconCheck } from '../../components/icons.jsx';
 
 function isMobileDevice() {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -128,38 +128,40 @@ export default function Pay() {
         <IconArrowLeft className="w-4 h-4" /> Back to cart
       </Link>
 
-      {/* Stepper */}
-      <div className="flex items-center gap-2 mt-3 text-[11px] font-extrabold uppercase tracking-widest">
-        <span className="text-primary">Details ✓</span>
-        <span className="text-hairline">———</span>
-        <span className="text-primary">Pay</span>
+      {/* Step chips */}
+      <div className="flex items-center gap-2.5 mt-4 text-sm font-bold">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-mint text-deep px-4 h-9">
+          Details <IconCheck className="w-4 h-4 text-primary" />
+        </span>
+        <span className="text-muted" aria-hidden="true">→</span>
+        <span className="inline-flex items-center rounded-full bg-primary text-white px-4 h-9">Pay</span>
       </div>
 
       <div className="flex items-start justify-between gap-4 mt-2">
         <div>
           <p className="text-[11px] font-extrabold tracking-[0.2em] text-muted uppercase">Step 2 of 2</p>
-          <h1 className="font-display font-extrabold text-3xl text-ink mt-1">Pay securely</h1>
+          <h1 className="font-display font-extrabold text-[38px] leading-tight text-ink mt-1">Pay securely</h1>
         </div>
         <div className="text-right">
-          <p className="font-display font-extrabold text-3xl text-ink">{rupees(total)}</p>
-          <p className="text-muted text-xs font-bold">UPI payment</p>
+          <p className="font-display font-extrabold text-[30px] text-ink">{rupees(total)}</p>
+          <p className="text-muted text-sm">UPI payment</p>
         </div>
       </div>
 
       {/* Payment card */}
-      <section className="bg-white rounded-3xl shadow-card mt-6 p-6 border border-hairline/60 text-center" aria-label="UPI payment">
-        <div className="w-16 h-16 rounded-full bg-mint text-primary grid place-items-center mx-auto text-3xl" aria-hidden="true">
-          🛍️
+      <section className="bg-white rounded-[40px] shadow-card mt-6 p-6 sm:p-[30px] text-center" aria-label="UPI payment">
+        <div className="w-20 h-20 rounded-[20px] bg-mint text-primary grid place-items-center mx-auto" aria-hidden="true">
+          <IconBag className="w-9 h-9" />
         </div>
-        <h2 className="font-display font-extrabold text-2xl text-ink mt-4">Pay {rupees(total)}</h2>
-        <p className="text-muted text-sm mt-2 max-w-md mx-auto">
+        <h2 className="font-display font-extrabold text-[30px] text-ink mt-4">Pay {rupees(total)}</h2>
+        <p className="text-muted text-[18px] mt-2 max-w-md mx-auto">
           Tap the button below. Your phone will open an available UPI app with the exact amount already filled in.
         </p>
 
-        <div className="bg-cream rounded-2xl p-4 mt-5 text-left text-sm max-w-md mx-auto space-y-2.5">
+        <div className="bg-beige rounded-[24px] p-5 mt-5 text-left text-base max-w-md mx-auto space-y-3">
           <div className="flex justify-between gap-4">
             <span className="text-muted font-semibold">Amount</span>
-            <span className="font-extrabold text-ink">{rupees(total)}</span>
+            <span className="font-bold text-[22px] text-ink">{rupees(total)}</span>
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-muted font-semibold">Paying to</span>
@@ -181,9 +183,9 @@ export default function Pay() {
           type="button"
           onClick={openUpi}
           disabled={Boolean(upiError)}
-          className="w-full max-w-md mt-5 rounded-full bg-primary text-white font-extrabold text-base min-h-[52px] px-6 hover:bg-deep transition-colors disabled:opacity-50"
+          className="w-full max-w-md mt-5 rounded-[22px] bg-primary text-white font-extrabold text-[20px] sm:text-[22px] h-[70px] px-6 hover:bg-deep transition-colors disabled:opacity-50"
         >
-          Proceed to pay {rupees(total)} →
+          PROCEED TO PAY {rupees(total)} →
         </button>
 
         <p className="text-muted text-xs mt-4 max-w-md mx-auto">

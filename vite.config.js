@@ -5,6 +5,10 @@ import react from '@vitejs/plugin-react';
 // `test` block runs the vitest unit tests (npm test).
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // Allow the Arena live-preview host (and localhost) in dev.
+    allowedHosts: ['.e2b.app', 'localhost', '127.0.0.1'],
+  },
   test: {
     environment: 'node',
     include: ['src/**/__tests__/**/*.test.js'],

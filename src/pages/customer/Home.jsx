@@ -144,19 +144,19 @@ export default function Home() {
   }
 
   return (
-    <div className="mx-auto max-w-home px-4 pt-4 pb-40">
+    <div className="mx-auto max-w-home px-4 pt-4 pb-48">
       {/* 1. Hero */}
       <HeroSlider onOrderNow={() => scrollToCategory(visibleCategories[0]?.id || 'all')} />
 
       {/* 2. Green banner */}
-      <section className="bg-deep text-white rounded-3xl mt-5 px-6 py-7 text-center shadow-card" aria-label="100% pure veg">
-        <p className="text-[11px] font-extrabold tracking-[0.3em] text-mint uppercase">
+      <section className="bg-deep text-white rounded-[30px] mt-5 px-6 py-8 sm:py-10 text-center shadow-card sm:h-[166px] flex flex-col items-center justify-center" aria-label="100% pure veg">
+        <p className="text-[12px] sm:text-[14px] font-bold tracking-[0.3em] text-white/80 uppercase">
           {settings?.storefront?.greenBanner?.overline || 'DAILY HEALTHY KITCHEN'}
         </p>
-        <p className="font-display font-extrabold text-3xl sm:text-5xl tracking-wide mt-2">
+        <p className="font-display font-extrabold text-[34px] sm:text-[48px] leading-tight mt-1.5">
           {settings?.storefront?.greenBanner?.headline || '100% PURE VEG'}
         </p>
-        <p className="text-mint/85 font-semibold mt-1.5">
+        <p className="text-white/85 text-[16px] sm:text-[20px] mt-1">
           {settings?.storefront?.greenBanner?.subline || 'Fresh • Healthy • Tasty'}
         </p>
       </section>
@@ -198,8 +198,8 @@ export default function Home() {
                 const rows = searchResults.filter((i) => i.categoryId === cat.id);
                 if (rows.length === 0) return null;
                 return (
-                  <section key={cat.id} className="bg-white rounded-3xl shadow-card overflow-hidden">
-                    <header className="bg-primary text-white px-5 py-3">
+                  <section key={cat.id} className="bg-white rounded-[28px] shadow-card p-3.5">
+                    <header className="bg-primary text-white px-5 py-5 rounded-[22px]">
                       <h2 className="font-display font-extrabold uppercase tracking-wide">{cat.name}</h2>
                     </header>
                     <ul>
@@ -250,12 +250,13 @@ export default function Home() {
       {/* 9. Footer */}
       <FooterCard />
 
-      {/* Floating MENU button — Home only, right edge, vertically centred */}
+      {/* Floating MENU button — fixed right edge, ~79% down the viewport (#1) */}
       {!searching && (
         <button
           type="button"
           onClick={() => setBrowseOpen(true)}
-          className="fixed right-0 top-1/2 -translate-y-1/2 z-30 bg-white border-2 border-hairline border-r-0 rounded-l-full pl-4 pr-3 py-3 flex items-center gap-2 shadow-card font-extrabold text-xs tracking-widest text-deep hover:bg-mint transition-colors"
+          style={{ top: '79%' }}
+          className="fixed right-[22px] z-30 bg-white rounded-full w-[110px] h-[50px] flex items-center justify-center gap-2 shadow-pop font-extrabold text-sm tracking-wide text-deep hover:bg-mint transition-colors"
           aria-haspopup="dialog"
         >
           <IconMenu className="w-5 h-5" />

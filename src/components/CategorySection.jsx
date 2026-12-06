@@ -14,23 +14,23 @@ export default function CategorySection({ category, items, sectionRef }) {
       ref={sectionRef}
       id={`cat-${category.id}`}
       aria-label={category.name}
-      className="bg-white rounded-3xl shadow-card overflow-hidden scroll-mt-32"
+      className="bg-white rounded-[28px] shadow-card p-3 sm:p-3.5 scroll-mt-[156px]"
     >
-      <header className="bg-primary text-white px-5 py-4 flex items-center justify-between gap-4 rounded-b-[20px]">
+      <header className="bg-primary text-white px-5 py-5 flex items-center justify-between gap-4 rounded-[22px] min-h-[120px] sm:h-[170px]">
         <div className="min-w-0">
-          <h2 className="font-display font-extrabold text-lg sm:text-xl uppercase tracking-wide truncate">
+          <h2 className="font-display font-extrabold text-[22px] sm:text-[28px] leading-tight">
             {category.name}
           </h2>
-          <p className="text-white/80 text-xs font-semibold mt-0.5">{items.length} items</p>
+          <p className="text-white/80 text-[12px] mt-1">{items.length} Items</p>
         </div>
         <img
           src={src}
           alt=""
-          width={72}
-          height={72}
+          width={140}
+          height={140}
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover border-2 border-white/40 shrink-0"
+          className="w-24 h-24 sm:w-[140px] sm:h-[140px] rounded-[22px] object-cover border border-white/40 shrink-0"
         />
       </header>
       <ul>

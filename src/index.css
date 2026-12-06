@@ -10,13 +10,14 @@ html {
 
 body {
   @apply bg-cream text-ink font-sans antialiased;
+  letter-spacing: -0.01em;
   /* No horizontal page scroll anywhere (section 11). */
   overflow-x: hidden;
 }
 
 /* Visible focus rings for keyboard users. */
 :focus-visible {
-  outline: 3px solid #1f7a56;
+  outline: 3px solid #1E7A55;
   outline-offset: 2px;
 }
 
@@ -52,6 +53,11 @@ a {
 /* Range input styling for the max-price filter. */
 input[type='range'] {
   @apply h-2 rounded-full bg-hairline appearance-none cursor-pointer;
+}
+
+/* Beige form fields used across checkout/login (Part B/C tokens). */
+.field-beige {
+  @apply w-full bg-beige border border-hairline text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary;
 }
 input[type='range']::-webkit-slider-thumb {
   @apply appearance-none w-5 h-5 rounded-full bg-primary border-2 border-white shadow;

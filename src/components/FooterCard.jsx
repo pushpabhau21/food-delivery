@@ -27,28 +27,34 @@ export default function FooterCard() {
 
   return (
     <footer className="mt-8">
-      <div className="bg-deep text-white rounded-3xl p-6 sm:p-8 text-center shadow-card">
-        <Logo size={64} className="mx-auto" />
-        <p className="font-display font-extrabold uppercase tracking-widest text-sm mt-3">
-          {b.name || 'Daily Healthy Kitchen'}
-        </p>
-        <p className="text-mint/85 text-sm mt-1">100% Pure Vegetarian · Fresh • Healthy • Tasty</p>
+      <div className="bg-deep text-white rounded-[28px] p-6 shadow-card">
+        <div className="flex items-center gap-3">
+          <span className="w-12 h-12 rounded-2xl bg-white grid place-items-center overflow-hidden shrink-0">
+            <Logo size={48} className="!w-full !h-full" />
+          </span>
+          <span className="min-w-0">
+            <p className="font-display font-extrabold uppercase text-[20px] sm:text-[24px] leading-tight">
+              {b.name || 'Daily Healthy Kitchen'}
+            </p>
+            <p className="text-white/85 text-sm">100% Pure Vegetarian · Fresh • Healthy • Tasty</p>
+          </span>
+        </div>
 
-        <p className="flex items-center justify-center gap-2 text-white/85 text-sm mt-4 px-2">
+        <p className="flex items-start gap-2 text-white/90 text-sm mt-5">
           <IconPin className="w-4 h-4 shrink-0" />
           <span>{b.address}</span>
         </p>
-        <p className="flex items-center justify-center gap-2 text-white/85 text-sm mt-2">
+        <p className="flex items-center gap-2 text-white/90 text-sm mt-2">
           <IconClock className="w-4 h-4 shrink-0" />
           {hoursLabel(settings)}
         </p>
 
-        <div className="flex flex-wrap justify-center gap-3 mt-6">
+        <div className="flex flex-wrap gap-3 mt-6">
           <a
             href={waLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-full bg-white text-deep font-extrabold text-xs uppercase tracking-wide px-5 py-3 min-h-[44px] hover:bg-mint transition-colors"
+            className="inline-flex items-center gap-2 rounded-[14px] bg-white text-deep font-extrabold text-xs uppercase tracking-wide px-5 h-11 hover:bg-mint transition-colors"
           >
             <IconWhatsApp className="w-4 h-4 text-primary" /> Contact on WhatsApp
           </a>
@@ -56,7 +62,7 @@ export default function FooterCard() {
             href={igUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-full border-2 border-white/70 text-white font-extrabold text-xs uppercase tracking-wide px-5 py-3 min-h-[44px] hover:bg-white/10 transition-colors"
+            className="inline-flex items-center gap-2 rounded-[14px] border border-white/30 text-white font-extrabold text-xs uppercase tracking-wide px-5 h-11 hover:bg-white/10 transition-colors"
           >
             <IconInstagram className="w-4 h-4" /> Follow on Instagram
           </a>
@@ -64,7 +70,7 @@ export default function FooterCard() {
             href={mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-full border-2 border-white/70 text-white font-extrabold text-xs uppercase tracking-wide px-5 py-3 min-h-[44px] hover:bg-white/10 transition-colors"
+            className="inline-flex items-center gap-2 rounded-[14px] border border-white/30 text-white font-extrabold text-xs uppercase tracking-wide px-5 h-11 hover:bg-white/10 transition-colors"
           >
             Directions
           </a>

@@ -1,10 +1,14 @@
 // Team (owner only, section 7.8) — list admins, add a staff member by the
 // UID created in the Firebase console, change roles, remove access.
+// Lock-out protection (Part A1): an owner can never remove/demote themselves,
+// and the last remaining owner can never be removed (enforced here in the UI
+// and in firestore.rules).
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase.js';
-import { fetchTeam } from '../../services/adminService.js';
+import { fetchTeam, addTeamMember, removeTeamMember } from '../../services/adminService.js';
+import { validateTeamUid, validateTeamRole, validateTeamEmail, validateTeamName } from '../../lib/validators.js';
 import { useAdmin } from '../../admin/AdminGuard.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { Spinner } from '../../components/Loading.jsx';
@@ -18,6 +22,7 @@ export default function Team() {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState(null);
 
   async function refresh() {
     setMembers(await fetchTeam());
@@ -27,22 +32,39 @@ export default function Team() {
     refresh().catch(() => setMembers([]));
   }, []);
 
+  const ownerCount = useMemo(
+    () => (members || []).filter((m) => m.role === 'owner').length,
+    [members]
+  );
+
+  function lockReason(member) {
+    if (member.uid === admin?.uid) return 'You cannot remove or demote yourself.';
+    if (member.role === 'owner' && ownerCount <= 1) return 'The last remaining owner cannot be removed.';
+    return null;
+  }
+
   async function addMember(e) {
     e.preventDefault();
-    if (!uid.trim() || busy) return;
+    if (busy) return;
+    // Validate everything before saving (Part A2) — clear English errors.
+    const uidErr = validateTeamUid(uid);
+    const roleErr = validateTeamRole(role);
+    const emailErr = validateTeamEmail(email);
+    const nameErr = validateTeamName(name);
+    const firstError = uidErr || roleErr || emailErr || nameErr;
+    if (firstError) {
+      setFormError(firstError);
+      return;
+    }
+    setFormError(null);
     setBusy(true);
     try {
-      // The user must already exist in Firebase Authentication (README steps).
-      await setDoc(
-        doc(db, 'admins', uid.trim()),
-        {
-          role,
-          email: email.trim(),
-          name: name.trim(),
-          createdAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await addTeamMember({
+        uid: uid.trim(),
+        role,
+        email: email.trim(),
+        name: name.trim(),
+      });
       show('Team member added.', 'success');
       setUid('');
       setEmail('');
@@ -56,6 +78,11 @@ export default function Team() {
   }
 
   async function changeRole(member, newRole) {
+    const lock = lockReason(member);
+    if (lock && newRole !== 'owner') {
+      show(lock, 'error');
+      return;
+    }
     try {
       await setDoc(doc(db, 'admins', member.uid), { role: newRole }, { merge: true });
       await refresh();
@@ -65,14 +92,28 @@ export default function Team() {
     }
   }
 
+  async function removeMember(member) {
+    const lock = lockReason(member);
+    if (lock) {
+      show(lock, 'error');
+      return;
+    }
+    try {
+      await removeTeamMember(member.uid);
+      await refresh();
+      show('Team member removed. They no longer have admin access.', 'success');
+    } catch (err) {
+      show(err?.message || 'Could not remove the member.', 'error');
+    }
+  }
+
   if (members === undefined) return <Spinner label="Loading team…" />;
 
   return (
     <div className="max-w-3xl">
       <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-ink">Team</h1>
       <p className="text-muted text-sm mt-1">
-        Staff accounts are created in <strong>Firebase Console → Authentication → Users → Add user</strong>. Copy the
-        UID, paste it below and pick a role.
+        First create the user in Firebase Console → Authentication → Users → Add user, then paste their UID here.
       </p>
 
       <form onSubmit={addMember} className="bg-white rounded-3xl shadow-card p-5 border border-hairline/60 mt-5 space-y-4">
@@ -128,6 +169,11 @@ export default function Team() {
             <option value="owner">Owner — everything including menu, settings, coupons and team</option>
           </select>
         </div>
+        {formError && (
+          <p className="text-red-600 text-sm font-bold" role="alert">
+            {formError}
+          </p>
+        )}
         <button
           type="submit"
           disabled={busy || !uid.trim()}
@@ -138,26 +184,41 @@ export default function Team() {
       </form>
 
       <ul className="mt-5 space-y-3">
-        {members.map((m) => (
-          <li key={m.uid} className="bg-white rounded-2xl shadow-card border border-hairline/60 p-4 flex flex-wrap items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-bold text-ink">{m.name || m.email || 'Unnamed'}</p>
-              <p className="text-muted text-xs font-mono truncate">{m.uid}</p>
-            </div>
-            <select
-              value={m.role || 'staff'}
-              onChange={(e) => changeRole(m, e.target.value)}
-              disabled={m.uid === admin.uid}
-              aria-label={`Role for ${m.name || m.uid}`}
-              className="min-h-[40px] rounded-xl border border-hairline bg-cream px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
-            >
-              <option value="owner">Owner</option>
-              <option value="staff">Staff</option>
-              <option value="removed">Removed</option>
-            </select>
-            {m.uid === admin.uid && <span className="text-primary text-[11px] font-extrabold">You</span>}
-          </li>
-        ))}
+        {members.map((m) => {
+          const lock = lockReason(m);
+          const locked = Boolean(lock);
+          return (
+            <li key={m.uid} className="bg-white rounded-2xl shadow-card border border-hairline/60 p-4 flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-ink">{m.name || m.email || 'Unnamed'}</p>
+                <p className="text-muted text-xs font-mono truncate">{m.uid}</p>
+                {lock && <p className="text-muted text-xs mt-1">{lock}</p>}
+              </div>
+              <select
+                value={m.role || 'staff'}
+                onChange={(e) => changeRole(m, e.target.value)}
+                disabled={locked}
+                title={lock || undefined}
+                aria-label={`Role for ${m.name || m.uid}`}
+                className="min-h-[40px] rounded-xl border border-hairline bg-cream px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+              >
+                <option value="owner">Owner</option>
+                <option value="staff">Staff</option>
+                <option value="removed">Removed</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => removeMember(m)}
+                disabled={locked}
+                title={lock || 'Remove admin access'}
+                className="min-h-[40px] rounded-xl border border-red-200 text-red-600 font-extrabold text-xs px-4 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Remove
+              </button>
+              {m.uid === admin?.uid && <span className="text-primary text-[11px] font-extrabold">You</span>}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

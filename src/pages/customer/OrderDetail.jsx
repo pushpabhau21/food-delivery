@@ -48,17 +48,17 @@ export default function OrderDetail() {
   const currentIndex = steps.findIndex((s) => s.status === order.status);
 
   return (
-    <div className="mx-auto max-w-narrow px-4 pt-6 pb-32">
+    <div className="mx-auto max-w-sheet px-4 pt-6 pb-32">
       <Link to="/orders" className="inline-flex items-center gap-1.5 text-primary font-extrabold text-sm min-h-[44px] hover:underline">
         <IconArrowLeft className="w-4 h-4" /> My orders
       </Link>
 
       {/* Order ID card */}
-      <section className="bg-white rounded-3xl shadow-card p-5 mt-3 border border-hairline/60" aria-label="Order ID">
+      <section className="bg-white rounded-[32px] shadow-card p-[22px] mt-3" aria-label="Order ID">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-extrabold tracking-[0.2em] text-muted uppercase">Order ID</p>
-            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-ink mt-1 break-all">{order.orderId}</h1>
+            <h1 className="font-display font-extrabold text-[28px] text-ink mt-1 break-all">{order.orderId}</h1>
           </div>
           <StatusChip status={order.status} className="mt-1" />
         </div>
@@ -83,29 +83,41 @@ export default function OrderDetail() {
                 <li key={step.status} className="relative flex gap-4 pb-6 last:pb-0">
                   {!isLast && (
                     <span
-                      className={`absolute left-[11px] top-6 bottom-0 w-0.5 ${i < currentIndex ? 'bg-primary' : 'bg-hairline'}`}
+                      className={`absolute left-[15px] top-8 bottom-0 w-0.5 ${i < currentIndex ? 'bg-primary' : 'bg-hairline'}`}
                       aria-hidden="true"
                     />
                   )}
                   <span
-                    className={`relative z-10 w-6 h-6 rounded-full grid place-items-center shrink-0 ${
+                    className={`relative z-10 w-8 h-8 rounded-full grid place-items-center shrink-0 ${
                       done ? 'bg-primary' : 'bg-hairline'
                     }`}
                     aria-hidden="true"
                   >
-                    {done && <span className="w-2.5 h-2.5 rounded-full bg-white" />}
+                    {done ? (
+                      <span className="w-2.5 h-2.5 rounded-full bg-white" />
+                    ) : (
+                      <span className="w-2.5 h-2.5 rounded-full bg-muted/50" />
+                    )}
                   </span>
                   <div className="-mt-0.5 min-w-0">
-                    <p className={`font-extrabold text-sm ${done ? 'text-primary' : 'text-muted'}`}>
+                    <p
+                      className={`text-[20px] leading-snug ${
+                        i === currentIndex
+                          ? 'font-semibold text-primary'
+                          : done
+                            ? 'font-semibold text-ink'
+                            : 'font-medium text-ink'
+                      }`}
+                    >
                       {STATUS_LABELS[step.status] || step.status}
                     </p>
                     {done ? (
                       <>
-                        <p className="text-ink text-sm font-semibold mt-0.5">{step.description}</p>
-                        {time && <p className="text-muted text-xs mt-0.5">{timelineTime(time)}</p>}
+                        {time && <p className="text-muted text-base mt-0.5">{timelineTime(time)}</p>}
+                        <p className="text-muted text-[15px] mt-0.5">{step.description}</p>
                       </>
                     ) : (
-                      <p className="text-muted text-xs mt-0.5">Upcoming</p>
+                      <p className="text-muted text-[15px] mt-0.5">Upcoming</p>
                     )}
                   </div>
                 </li>
@@ -116,8 +128,8 @@ export default function OrderDetail() {
       </section>
 
       {/* Items card */}
-      <section className="bg-white rounded-3xl shadow-card p-5 mt-4 border border-hairline/60" aria-label="Items">
-        <h2 className="font-display font-extrabold text-lg text-ink">Items</h2>
+      <section className="bg-white rounded-[28px] shadow-card p-[22px] mt-4" aria-label="Items">
+        <h2 className="font-display font-extrabold text-[22px] text-ink">Items</h2>
         <ul className="mt-3 divide-y divide-hairline">
           {(order.items || []).map((it) => (
             <li key={it.itemId} className="flex items-center justify-between gap-3 py-3 text-sm">
@@ -130,9 +142,9 @@ export default function OrderDetail() {
         </ul>
         <div className="border-t border-hairline mt-1 pt-3 flex items-center justify-between">
           <span className="font-extrabold text-ink uppercase text-sm tracking-wide">Total</span>
-          <span className="font-display font-extrabold text-xl text-ink">{rupees(order.pricing.total)}</span>
+          <span className="font-display font-extrabold text-[22px] text-ink">{rupees(order.pricing.total)}</span>
         </div>
-        <p className="text-muted text-xs mt-3">
+        <p className="text-muted text-sm mt-3">
           {[order.customer.address, order.customer.landmark, order.customer.location, order.customer.pincode]
             .filter(Boolean)
             .join(', ')}

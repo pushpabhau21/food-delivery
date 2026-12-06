@@ -4,8 +4,9 @@ A mobile-first, responsive, **pure-vegetarian** ordering app for *Daily
 Healthy Kitchen, Malegaon* — a customer storefront plus a secure admin panel,
 built to run entirely on the **Firebase Spark (free) plan**.
 
-- **Customer app:** browse the menu, search/filter, cart, coupons, UPI or cash
-  on delivery, live order tracking, WhatsApp order sharing, account + privacy.
+- **Customer app:** browse the menu (guests welcome), search/filter, cart,
+  Google / email+password accounts with email verification, coupons, UPI or
+  cash on delivery, live order tracking, WhatsApp order sharing, account + privacy.
 - **Admin panel:** manual payment confirmation, order pipeline, menu/coupon/
   settings editors, customers, reports (CSV), team roles, print bill.
 - **Stack:** Vite + React 18 (JavaScript) + React Router v6 + Tailwind CSS +
@@ -13,6 +14,20 @@ built to run entirely on the **Firebase Spark (free) plan**.
   QR), `vitest` (tests).
 
 Everything a user sees is in **English**.
+
+> **Before you push to GitHub / deploy**
+> - Keep this repository **PRIVATE** — it contains app configuration and test
+>   credentials history.
+> - **Never commit `.env`** (it is git-ignored; double-check before pushing).
+>   Create it from `.env.example` (`cp .env.example .env`).
+> - Set the project with `firebase use food-delivery-ff392` (also in
+>   `.firebaserc`).
+> - After deploying rules, run the **"Security test checklist"** in the
+>   Firebase Rules Playground (section 7 below).
+> - **Delete demo users** (Auth → Users) and any demo data before going live.
+> - When you later attach your own domain, add it under Firebase
+>   Authentication → Settings → **Authorized domains** (needed for Google
+>   sign-in on that domain).
 
 ---
 
@@ -40,7 +55,7 @@ Other commands:
 |---|---|
 | `npm run dev` | dev server with hot reload |
 | `npm run build` | production build into `dist/` |
-| `npm test` | run the unit tests (pricing, coupons, hours, UPI, validators, CSV, seed menu…) |
+| `npm test` | run the unit tests (pricing, coupons, hours, UPI, validators incl. email/password/team, auth helpers, CSV, seed menu…) |
 | `npm run preview` | serve the production build locally |
 
 > Without real Firebase keys the app still runs: it shows the sample menu and
@@ -70,7 +85,7 @@ VITE_FIREBASE_API_KEY=demo
 VITE_FIREBASE_AUTH_DOMAIN=localhost
 VITE_FIREBASE_PROJECT_ID=demo-dhk
 VITE_FIREBASE_APP_ID=demo
-VITE_AUTH_MODE=guest
+VITE_AUTH_MODE=account
 VITE_USE_AUTH_EMULATOR=1
 VITE_USE_FIRESTORE_EMULATOR=1
 ```
@@ -117,8 +132,8 @@ emulators, create the owner user in the Auth emulator and POST the
 ### 3.3 Enable Authentication
 
 1. Left menu → **Build → Authentication → Get started**.
-2. **Sign-in method → Anonymous → Enable → Save.** (customer login, guest mode)
-3. **Sign-in method → Email/Password → Enable → Save.** (admin login)
+2. **Sign-in method → Google → Enable → Save** (customer one-tap login).
+3. **Sign-in method → Email/Password → Enable → Save** (customer accounts + admin login). Leave **Anonymous OFF**.
 
 ### 3.4 Create the Firestore database
 
@@ -239,7 +254,7 @@ dhk-food-app/
     data/                  # seed menu (21/109), settings, coupons
     lib/                   # pure logic: pricing, coupons, hours, upi, csv…
       __tests__/           # vitest unit tests
-    auth/                  # AuthProvider (guest now, phone behind a flag)
+    auth/                  # AuthProvider (Google + email/password; phone behind a flag)
     services/              # ALL Firestore writes live here (Blaze-ready)
     context/               # Settings / Menu / Cart providers
     components/            # shared UI (Header, BottomNav, sheets, cards…)
@@ -269,7 +284,7 @@ page; the customer list is capped at 50.
    other customers’ orders). The uid-based checks run in the browser; the
    admin visually re-checks; full enforcement arrives with Blaze
    (`docs/BLAZE_UPGRADE.md`).
-5. **Phone numbers are not verified** in guest mode — the number is typed at
+5. **Phone numbers are typed at checkout** — the number is entered at
    checkout. Enabling verified OTP requires Blaze (section 6 below).
 6. **Closed-store behaviour:** browsing and cart stay open; only
    *Proceed to pay* is disabled, with the real next opening time.
@@ -277,7 +292,7 @@ page; the customer list is capped at 50.
    is intentionally **not** included anywhere.
 8. The **UTR field** on the Order Done page is off by default
    (`settings.payments.askForUtr`).
-9. Customer **sign-out** is not shown on the Account page (guest sessions are
+9. Customer **sign-out** is shown on the Account page (signed-out visitors can
    device-local); admin sign-out is in the sidebar.
 10. **Image placeholders** are generated solid-colour tiles with labels —
     replace them with the real photography before launch.
@@ -291,7 +306,7 @@ page; the customer list is capped at 50.
 - **Price and coupon checks run in the browser.** Rules enforce internal
   arithmetic and bounds; the admin integrity banner catches tampering; full
   server-side price validation needs a Cloud Function (Blaze).
-- **Phone numbers are unverified** (guest mode).
+- **Phone numbers are entered at checkout** and saved to the profile; email is verified, phone is not OTP-verified.
 - **No image upload** — paste `https://` URLs instead (or host files
   elsewhere).
 - **No scheduled database exports** (see 3.11).
@@ -299,9 +314,12 @@ page; the customer list is capped at 50.
 
 ## 7. Security notes
 
-- Customers = **Anonymous Auth**; admins = **Email/Password only**. A rule
-  helper requires *both* an `admins/{uid}` document *and* the password
-  provider, so an anonymous session can never read admin data.
+- Customers = **Google or Email/Password with a verified email**
+  (`isCustomer()` in the rules); admins = **Email/Password only** with an
+  `admins/{uid}` document whose role is `owner` or `staff` (`isAdmin()`).
+  A `removed` role grants nothing. Anonymous Auth is OFF — anonymous or
+  signed-out sessions can read only the two public storefront documents
+  (`menu/current`, `settings/store`).
 - Orders: create-only for the owner with strict field/type/arithmetic
   validation; read = owner or admin; list = admin, or a query pinned to
   `uid == caller`; customer updates are limited to a one-time UTR while
@@ -375,12 +393,17 @@ node e2e.mjs
 ```
 
 `e2e.mjs` drives the real UI against the emulators and your real security
-rules: guest login → home (21 sections / 109 items / 5 best sellers) →
-search → cart (₹900 + GST 45 + packaging 15 = ₹960) → coupon apply/remove →
+rules: owner login → Load default menu → guest browse (home: 21 sections /
+109 items / 5 best sellers) → add item → PROCEED TO PAY lands on `/login` →
+email sign-up + verification via the Auth emulator → cart still intact →
 order create → pay → Order Done → admin confirm → preparing → out for
-delivery → delivered, plus live status updates for the customer, and six
-rules probes (denied reads/writes for a second customer, allowed read for a
-signed-in user). It finishes with `ALL PASS` and zero console errors.
+delivery → delivered, plus live status updates, Team add/remove staff
+checks, and rules probes (signed-out/anonymous/unverified denials,
+cross-customer denials, removed-admin denial, public menu/settings reads).
+It finishes with `ALL PASS` and zero console errors. Owner credentials come
+from `E2E_OWNER_EMAIL` / `E2E_OWNER_PASSWORD` (local-emulator fallbacks are
+documented at the top of the script); the script refuses to run unless both
+emulator hosts are localhost.
 
 ## 9. Troubleshooting
 
