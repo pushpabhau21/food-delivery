@@ -3,6 +3,7 @@
 
 // Order status → customer-facing timeline label (section 6.6).
 export const STATUS_LABELS = {
+  awaiting_payment: 'Awaiting Payment',
   payment_submitted: 'Payment Submitted',
   placed: 'Order Placed',
   confirmed: 'Order Confirmed',
@@ -15,6 +16,7 @@ export const STATUS_LABELS = {
 
 // Order status → chip text used in lists.
 export const STATUS_CHIPS = {
+  awaiting_payment: 'Awaiting Payment',
   payment_submitted: 'Pending Verification',
   placed: 'Awaiting Confirmation',
   confirmed: 'Confirmed',
@@ -27,6 +29,7 @@ export const STATUS_CHIPS = {
 
 // Timeline steps shown on the order-detail page, in order.
 export const TIMELINE_STEPS = [
+  { status: 'awaiting_payment', description: 'Order saved — waiting for your payment.' },
   { status: 'payment_submitted', description: 'We are processing your order.' },
   { status: 'confirmed', description: 'Your order is confirmed.' },
   { status: 'preparing', description: 'The kitchen is preparing your food.' },
@@ -45,6 +48,7 @@ export const TIMELINE_STEPS_COD = [
 
 // Allowed status transitions (enforced in the admin UI and in firestore.rules).
 export const ALLOWED_TRANSITIONS = {
+  awaiting_payment: ['payment_submitted', 'cancelled'],
   payment_submitted: ['confirmed', 'rejected', 'cancelled'],
   placed: ['confirmed', 'rejected', 'cancelled'],
   confirmed: ['preparing', 'cancelled'],
@@ -71,7 +75,7 @@ export const MAX_LANDMARK_LEN = 100;
 export const MAX_NAME_LEN = 60;
 
 // Statuses a customer is allowed to create an order with.
-export const CREATEABLE_STATUSES = ['payment_submitted', 'placed'];
+export const CREATEABLE_STATUSES = ['awaiting_payment', 'placed'];
 
 // Version shown on the Account page.
 export const APP_VERSION = 'DHK app v1.0.0';

@@ -188,11 +188,30 @@ service cloud.firestore {
     }
 
     // ---- allowed status transitions (section 6.6) -----------------------
+    // Admins may cancel an unpaid (awaiting_payment) order, but may NOT move
+    // it to payment_submitted — only the customer confirms their own payment.
     function canTransition(from, to) {
       return (from in ['payment_submitted', 'placed'] && to in ['confirmed', 'rejected', 'cancelled'])
+        || (from == 'awaiting_payment' && to == 'cancelled')
         || (from == 'confirmed' && to in ['preparing', 'cancelled'])
         || (from == 'preparing' && to in ['out_for_delivery', 'cancelled'])
         || (from == 'out_for_delivery' && to in ['delivered', 'cancelled']);
+    }
+
+    // Saved-address validation (same strictness as the order customer block):
+    // phone 10 digits, pincode 6 digits, text length limits, optional
+    // lastUsedAt timestamp (bumped on every order so the next checkout can
+    // auto-select the most recently used address).
+    function validAddress(d) {
+      return d.keys().hasOnly(['name', 'phone', 'location', 'pincode', 'address', 'landmark', 'createdAt', 'lastUsedAt'])
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && d.phone is string && d.phone.matches('^[6-9][0-9]{9}$')
+        && d.location is string && d.location.size() <= 100
+        && d.pincode is string && d.pincode.matches('^[0-9]{6}$')
+        && d.address is string && d.address.size() >= 10 && d.address.size() <= 300
+        && d.landmark is string && d.landmark.size() <= 100
+        && (!('createdAt' in d) || d.createdAt is timestamp)
+        && (!('lastUsedAt' in d) || d.lastUsedAt is timestamp);
     }
 
     // ======================= settings/store =======================
@@ -319,9 +338,13 @@ service cloud.firestore {
       // Admins read customers but never write them (see the table in §8).
       // No deletes: data removal goes through dataRequests (owner action).
 
-      // Saved addresses — that user only, all operations.
+      // Saved addresses — that user only. Writes are strictly validated
+      // (same strictness as the order customer block); deletes stay open.
       match /addresses/{addressId} {
-        allow read, write: if isSelf(uid) && isCustomer();
+        allow read: if isSelf(uid) && isCustomer();
+        allow create, update: if isSelf(uid) && isCustomer()
+          && validAddress(request.resource.data);
+        allow delete: if isSelf(uid) && isCustomer();
       }
     }
 

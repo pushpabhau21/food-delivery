@@ -17,6 +17,7 @@ import { STATUS_CHIPS } from '../../config/constants.js';
 
 const TABS = [
   { id: 'needs', label: 'Needs action' },
+  { id: 'unpaid', label: 'Unpaid' },
   { id: 'active', label: 'Active' },
   { id: 'completed', label: 'Completed' },
   { id: 'cancelled', label: 'Cancelled / Rejected' },

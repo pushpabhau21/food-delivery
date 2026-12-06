@@ -91,11 +91,13 @@ export default function OrderDone() {
         <IconCheck className="w-14 h-14" />
       </div>
       <p className="text-primary font-bold tracking-[0.25em] text-[15px] uppercase mt-6">Congratulations!</p>
-      <h1 className="font-display font-extrabold text-[42px] leading-tight text-deep mt-2">ORDER DONE</h1>
+      <h1 className="font-display font-extrabold text-[42px] leading-tight text-deep mt-2">
+        {isCod ? 'ORDER DONE' : 'PAYMENT SUBMITTED'}
+      </h1>
       <p className="text-muted text-[18px] mt-3 max-w-md mx-auto">
         {isCod
           ? 'Your order has been placed. The restaurant will confirm it shortly.'
-          : 'Payment app opened with the exact amount. After payment, return here if WhatsApp does not open automatically and send your order to the restaurant.'}
+          : 'We will confirm your order as soon as we verify your payment.'}
       </p>
 
       {/* Dashed order card */}

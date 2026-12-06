@@ -2,21 +2,27 @@
 // updates in real time via onSnapshot (section 4.7).
 
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSettings } from '../../context/SettingsContext.jsx';
 import { useAuth } from '../../auth/AuthProvider.jsx';
+import Modal from '../../components/Modal.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { Spinner } from '../../components/Loading.jsx';
 import { IconArrowLeft } from '../../components/icons.jsx';
 import { rupees, timelineTime } from '../../lib/format.js';
-import { subscribeOrder } from '../../services/orderService.js';
+import { subscribeOrder, cancelMyUnpaidOrder } from '../../services/orderService.js';
 import { TIMELINE_STEPS, TIMELINE_STEPS_COD, STATUS_LABELS } from '../../config/constants.js';
+import { useToast } from '../../components/Toast.jsx';
 
 export default function OrderDetail() {
   const { orderId } = useParams();
   const { settings } = useSettings();
   const { user } = useAuth();
+  const { show } = useToast();
+  const navigate = useNavigate();
   const [order, setOrder] = useState(undefined);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
 
   useEffect(() => {
     const unsub = subscribeOrder(
@@ -126,6 +132,26 @@ export default function OrderDetail() {
           </ol>
         )}
       </section>
+
+      {/* Unpaid actions: pay now or cancel (never a success state) */}
+      {isUnpaid && (
+        <div className="flex gap-3 mt-4">
+          <button
+            type="button"
+            onClick={() => navigate(`/pay/${order.orderId}`)}
+            className="flex-1 rounded-[18px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide h-[52px] hover:bg-deep transition-colors"
+          >
+            Pay Now
+          </button>
+          <button
+            type="button"
+            onClick={() => setCancelOpen(true)}
+            className="w-[124px] rounded-[18px] bg-white border border-red-300 text-red-600 font-extrabold text-sm uppercase tracking-wide h-[52px] hover:bg-red-50 transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Items card */}
       <section className="bg-white rounded-[28px] shadow-card p-[22px] mt-4" aria-label="Items">

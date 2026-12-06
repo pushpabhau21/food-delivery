@@ -62,6 +62,7 @@ function paymentLabel(order) {
 
 function statusPhrase(order) {
   const map = {
+    awaiting_payment: 'awaiting payment',
     payment_submitted: 'payment submitted',
     placed: 'order placed',
     confirmed: 'confirmed',

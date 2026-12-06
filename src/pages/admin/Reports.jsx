@@ -138,10 +138,11 @@ export default function Reports() {
 
       {orders && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mt-5">
             <Card label="Orders" value={String(orders.length)} />
             <Card label="Revenue" value={rupees(revenue)} />
             <Card label="Cancelled / rejected" value={String((byStatus.cancelled || 0) + (byStatus.rejected || 0))} />
+            <Card label="Unpaid orders" value={String(byStatus.awaiting_payment || 0)} />
             <Card label="Average value" value={valid.length ? rupees(Math.round(revenue / valid.length)) : '₹0'} />
           </div>
 

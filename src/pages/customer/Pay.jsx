@@ -1,18 +1,21 @@
 // Pay (`/pay/:orderId`) — prepaid only (section 4.5).
-// The order document already exists with status `payment_submitted`.
-// Opens the UPI deep link, then navigates to Order Done.
-// Desktop also shows a QR code of the same link + "Copy UPI ID".
+// The order exists with status `awaiting_payment`. NOTHING navigates to Order
+// Done automatically: the customer must confirm they paid (with an optional
+// 12-digit UTR), which moves the order to `payment_submitted` and only then
+// alerts the admin. Desktop also shows a QR code + "Copy UPI ID".
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { useSettings } from '../../context/SettingsContext.jsx';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { rupees } from '../../lib/format.js';
 import { buildUpiLink } from '../../lib/upi.js';
-import { subscribeOrder } from '../../services/orderService.js';
+import { validatePaymentUtr } from '../../lib/validators.js';
+import { subscribeOrder, confirmPaymentSubmitted, cancelMyUnpaidOrder } from '../../services/orderService.js';
 import { Spinner } from '../../components/Loading.jsx';
 import { IconArrowLeft, IconBag, IconCheck } from '../../components/icons.jsx';
+import { useToast } from '../../components/Toast.jsx';
 
 function isMobileDevice() {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -22,11 +25,20 @@ export default function Pay() {
   const { orderId } = useParams();
   const { settings } = useSettings();
   const { user } = useAuth();
+  const { show } = useToast();
   const navigate = useNavigate();
 
   const [order, setOrder] = useState(undefined); // undefined = loading
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  const [tappedPay, setTappedPay] = useState(false); // mobile: UPI app opened
+  const [showConfirmCard, setShowConfirmCard] = useState(false); // "Did you complete…?"
+  const [showUtrStep, setShowUtrStep] = useState(false); // UTR entry step
+  const [utr, setUtr] = useState('');
+  const [utrError, setUtrError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const mobile = useRef(isMobileDevice()).current;
 
   const activeUpi = useMemo(
     () => (settings?.payments?.upiAccounts || []).find((a) => a.active) || null,
@@ -71,6 +83,33 @@ export default function Pay() {
     return unsub;
   }, [orderId, user, navigate]);
 
+  // If the order left awaiting_payment elsewhere (confirmed in another tab,
+  // cancelled by the admin), leave this page instead of showing a dead form.
+  useEffect(() => {
+    if (!order) return;
+    if (order.status === 'payment_submitted') {
+      navigate(`/order/${order.orderId}/done`, { replace: true });
+    } else if (order.status === 'cancelled' || order.status === 'rejected') {
+      navigate('/', { replace: true });
+    }
+  }, [order, navigate]);
+
+  // Mobile: when the customer returns from the UPI app (tab visible / window
+  // focused again) after tapping "PAY WITH UPI APP", ask if they paid.
+  useEffect(() => {
+    if (!tappedPay) return undefined;
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') setShowConfirmCard(true);
+    };
+    const onFocus = () => setShowConfirmCard(true);
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [tappedPay]);
+
   const total = order?.pricing?.total ?? 0;
 
   // Build the UPI link + QR (desktop only).
@@ -84,7 +123,7 @@ export default function Pay() {
         amount: total,
         orderId: order.orderId,
       });
-      if (!isMobileDevice()) {
+      if (!mobile) {
         QRCode.toDataURL(link, { width: 220, margin: 1 })
           .then((url) => {
             if (!cancelled) setQrDataUrl(url);
@@ -99,17 +138,17 @@ export default function Pay() {
     return () => {
       cancelled = true;
     };
-  }, [order, activeUpi, total]);
+  }, [order, activeUpi, total, mobile]);
 
   if (order === undefined) return <Spinner label="Loading payment…" />;
   if (order === null) return null;
 
   function openUpi() {
     if (upiError || !upiLink) return;
-    // Open the UPI app, then continue to Order Done regardless of the result
-    // (some desktops / browsers cannot handle upi:// — the QR covers them).
+    // Open the UPI app and WAIT. We never navigate on our own — the customer
+    // confirms below once they have actually paid.
+    setTappedPay(true);
     window.location.href = upiLink;
-    window.setTimeout(() => navigate(`/order/${order.orderId}/done`, { replace: true }), 600);
   }
 
   async function copyVpa() {
@@ -119,6 +158,50 @@ export default function Pay() {
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       /* clipboard blocked — the VPA is visible on screen anyway */
+    }
+  }
+
+  // "I HAVE PAID" → UTR step. "NO, TRY AGAIN" → close card, allow re-tap.
+  function openUtrStep() {
+    setShowConfirmCard(false);
+    setShowUtrStep(true);
+  }
+
+  function tryAgain() {
+    setShowConfirmCard(false);
+    setTappedPay(false);
+  }
+
+  async function submitPayment(withUtr) {
+    if (busy) return;
+    const cleanUtr = withUtr ? utr.trim() : '';
+    const err = validatePaymentUtr(cleanUtr);
+    if (err) {
+      setUtrError(err);
+      return;
+    }
+    setBusy(true);
+    setUtrError(null);
+    try {
+      await confirmPaymentSubmitted({ orderId: order.orderId, utr: cleanUtr || null });
+      navigate(`/order/${order.orderId}/done`, { replace: true });
+    } catch (e) {
+      show(e?.message || 'Could not confirm your payment. Please try again.', 'error');
+      setBusy(false);
+    }
+  }
+
+  async function cancelOrder() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await cancelMyUnpaidOrder({ orderId: order.orderId });
+      show('Order cancelled.', 'success');
+      navigate('/', { replace: true });
+    } catch (e) {
+      show(e?.message || 'Could not cancel the order. Please try again.', 'error');
+      setBusy(false);
+      setConfirmCancel(false);
     }
   }
 
@@ -147,6 +230,10 @@ export default function Pay() {
           <p className="text-muted text-sm">UPI payment</p>
         </div>
       </div>
+
+      <p className="text-muted text-[17px] mt-3 max-w-md">
+        Your order is saved. Complete the payment, then confirm below. Your order reaches the kitchen only after you confirm.
+      </p>
 
       {/* Payment card */}
       <section className="bg-white rounded-[40px] shadow-card mt-6 p-6 sm:p-[30px] text-center" aria-label="UPI payment">
@@ -179,21 +266,32 @@ export default function Pay() {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={openUpi}
-          disabled={Boolean(upiError)}
-          className="w-full max-w-md mt-5 rounded-[22px] bg-primary text-white font-extrabold text-[20px] sm:text-[22px] h-[70px] px-6 hover:bg-deep transition-colors disabled:opacity-50"
-        >
-          PROCEED TO PAY {rupees(total)} →
-        </button>
+        {mobile ? (
+          <button
+            type="button"
+            onClick={openUpi}
+            disabled={Boolean(upiError)}
+            className="w-full max-w-md mt-5 rounded-[22px] bg-primary text-white font-extrabold text-[20px] sm:text-[22px] h-[70px] px-6 hover:bg-deep transition-colors disabled:opacity-50"
+          >
+            PAY WITH UPI APP
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={openUtrStep}
+            disabled={Boolean(upiError)}
+            className="w-full max-w-md mt-5 rounded-[22px] bg-primary text-white font-extrabold text-[20px] sm:text-[22px] h-[70px] px-6 hover:bg-deep transition-colors disabled:opacity-50"
+          >
+            I HAVE PAID
+          </button>
+        )}
 
         <p className="text-muted text-xs mt-4 max-w-md mx-auto">
           Your UPI app will handle the PIN and payment securely. The website never asks for your UPI PIN.
         </p>
 
         {/* Desktop-only QR + copy */}
-        {!isMobileDevice() && (
+        {!mobile && (
           <div className="mt-6 flex flex-col items-center gap-3">
             {qrDataUrl && (
               <>
@@ -212,13 +310,109 @@ export default function Pay() {
         )}
       </section>
 
-      <button
-        type="button"
-        onClick={() => navigate(`/order/${order.orderId}/done`, { replace: true })}
-        className="w-full mt-5 rounded-full bg-white border-2 border-hairline text-muted font-extrabold text-sm min-h-[48px] hover:bg-mint hover:text-primary transition-colors"
-      >
-        I have paid — continue
-      </button>
+      {/* Mobile: "Did you complete the payment?" card (shown on return from the UPI app) */}
+      {mobile && showConfirmCard && !showUtrStep && (
+        <section className="bg-white rounded-[28px] shadow-card mt-5 p-6 text-center border-2 border-primary/30" aria-label="Payment confirmation">
+          <h2 className="font-display font-extrabold text-[24px] text-ink">Did you complete the payment of {rupees(total)}?</h2>
+          <div className="grid gap-3 mt-5">
+            <button
+              type="button"
+              onClick={openUtrStep}
+              className="w-full rounded-[18px] bg-primary text-white font-extrabold text-base h-[56px] hover:bg-deep transition-colors"
+            >
+              YES, I HAVE PAID
+            </button>
+            <button
+              type="button"
+              onClick={tryAgain}
+              className="w-full rounded-[18px] bg-white border-2 border-hairline text-muted font-extrabold text-base h-[56px] hover:bg-mint transition-colors"
+            >
+              NO, TRY AGAIN
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* UTR step */}
+      {showUtrStep && (
+        <section className="bg-white rounded-[28px] shadow-card mt-5 p-6" aria-label="UTR reference">
+          <h2 className="font-display font-extrabold text-[22px] text-ink">Almost done</h2>
+          <p className="text-muted text-[15px] mt-2">
+            Enter the 12-digit UTR / reference number from your payment app (optional but helps us confirm faster).
+          </p>
+          <label htmlFor="pay-utr" className="block text-xs font-bold text-muted mt-4 mb-1.5">
+            UTR / reference number (optional)
+          </label>
+          <input
+            id="pay-utr"
+            type="text"
+            inputMode="numeric"
+            value={utr}
+            onChange={(e) => {
+              setUtr(e.target.value.replace(/\D/g, '').slice(0, 12));
+              setUtrError(null);
+            }}
+            maxLength={12}
+            placeholder="e.g. 415212345678"
+            className="w-full min-h-[52px] rounded-2xl border border-hairline bg-cream px-4 text-base font-semibold tracking-wider focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          {utrError && (
+            <p className="text-red-600 text-xs font-bold mt-1.5" role="alert">
+              {utrError}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-3 mt-5">
+            <button
+              type="button"
+              onClick={() => submitPayment(false)}
+              disabled={busy}
+              className="rounded-[18px] bg-white border-2 border-hairline text-muted font-extrabold text-sm h-[54px] hover:bg-mint transition-colors disabled:opacity-50"
+            >
+              {busy ? '…' : 'SKIP'}
+            </button>
+            <button
+              type="button"
+              onClick={() => submitPayment(true)}
+              disabled={busy}
+              className="rounded-[18px] bg-primary text-white font-extrabold text-sm h-[54px] hover:bg-deep transition-colors disabled:opacity-50"
+            >
+              {busy ? 'Confirming…' : 'SUBMIT'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Cancel this unpaid order */}
+      {!confirmCancel ? (
+        <button
+          type="button"
+          onClick={() => setConfirmCancel(true)}
+          className="w-full mt-5 text-muted text-sm font-bold underline hover:text-red-600 min-h-[44px]"
+        >
+          Cancel this order
+        </button>
+      ) : (
+        <div className="mt-5 rounded-2xl bg-red-50 border border-red-200 p-4 text-center" role="alert">
+          <p className="font-bold text-red-700 text-sm">Cancel this order? It will not reach the kitchen.</p>
+          <div className="flex gap-3 mt-3">
+            <button
+              type="button"
+              onClick={() => setConfirmCancel(false)}
+              className="flex-1 min-h-[48px] rounded-full bg-white border-2 border-hairline font-extrabold text-sm text-muted"
+            >
+              Keep order
+            </button>
+            <button
+              type="button"
+              onClick={cancelOrder}
+              disabled={busy}
+              className="flex-1 min-h-[48px] rounded-full bg-red-600 text-white font-extrabold text-sm disabled:opacity-50"
+            >
+              {busy ? 'Cancelling…' : 'Yes, cancel'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

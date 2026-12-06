@@ -9,6 +9,7 @@ export default function PrintBill({ order, settings, onClose }) {
   const b = settings?.business || {};
   const customer = order.customer || {};
   const statusLabel = {
+    awaiting_payment: 'Awaiting Payment',
     payment_submitted: 'Payment Submitted',
     placed: 'Order Placed',
     confirmed: 'Order Confirmed',

@@ -56,7 +56,9 @@ export default function Cart() {
   const [saving, setSaving] = useState(false);
   const [priceWarning, setPriceWarning] = useState(null);
   const [serverTotals, setServerTotals] = useState(null);
+  const [autoFilled, setAutoFilled] = useState(false); // form filled from saved address
   const placingRef = useRef(false);
+  const prefilledRef = useRef(false); // auto-fill runs once per visit
 
   // ---- Saved addresses ---------------------------------------------------
   useEffect(() => {
@@ -188,6 +190,7 @@ export default function Cart() {
   // ---- Address helpers ----------------------------------------------------
   function pickAddress(a) {
     setSelectedAddressId(a.id);
+    setAutoFilled(false);
     setForm((f) => ({
       ...f,
       name: a.name || f.name,
@@ -201,6 +204,7 @@ export default function Cart() {
 
   function addNewAddress() {
     setSelectedAddressId(null);
+    setAutoFilled(false);
     setForm((f) => ({ ...EMPTY_FORM, name: f.name, phone: f.phone }));
     setTouched(false);
   }
@@ -524,6 +528,12 @@ export default function Cart() {
             + Add new address
           </button>
         </div>
+
+        {autoFilled && (
+          <p className="text-primary text-sm font-bold mt-2" role="status">
+            Delivering to your saved address. Change it below.
+          </p>
+        )}
 
         {addresses.length > 0 && (
           <ul className="mt-3 space-y-2">

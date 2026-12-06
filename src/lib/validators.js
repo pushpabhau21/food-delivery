@@ -71,6 +71,16 @@ export function validateUtr(raw) {
   return null;
 }
 
+// Stricter UTR used when the customer confirms payment on the Pay page:
+// optional, but when entered it must be exactly 12 digits (mirrors the
+// firestore.rules customer-confirm branch).
+export function validatePaymentUtr(raw) {
+  const v = String(raw || '').trim();
+  if (v === '') return null; // optional
+  if (!/^[0-9]{12}$/.test(v)) return 'Enter the 12-digit UTR / reference number.';
+  return null;
+}
+
 // Admin-entered image URLs must be https:// (no uploads on the Spark plan).
 export function validateHttpsUrl(raw) {
   const v = String(raw || '').trim();

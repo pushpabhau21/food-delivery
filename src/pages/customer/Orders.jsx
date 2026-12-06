@@ -22,6 +22,8 @@ export default function Orders() {
 
   const [orders, setOrders] = useState(undefined); // undefined = loading
   const [reorderBusy, setReorderBusy] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState(null); // unpaid order to cancel
+  const [cancelBusy, setCancelBusy] = useState(false);
 
   // Live subscription: the customer's latest 50 orders, newest first.
   useEffect(() => {
@@ -54,6 +56,21 @@ export default function Orders() {
     if (skipped.length > 0) show(`Skipped unavailable: ${skipped.join(', ')}`, 'error');
     else show('Added to cart at current prices.', 'success');
     navigate('/cart');
+  }
+
+  // Cancel an unpaid (awaiting_payment) order. The list updates live.
+  async function cancelUnpaid() {
+    if (!cancelTarget || cancelBusy) return;
+    setCancelBusy(true);
+    try {
+      await cancelMyUnpaidOrder({ orderId: cancelTarget.orderId });
+      show('Order cancelled.', 'success');
+      setCancelTarget(null);
+    } catch (err) {
+      show(err?.message || 'Could not cancel the order.', 'error');
+    } finally {
+      setCancelBusy(false);
+    }
   }
 
   return (
@@ -131,6 +148,31 @@ export default function Orders() {
           })}
         </ul>
       )}
+
+      {/* Cancel-unpaid confirmation */}
+      <Modal open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} title="Cancel this order?">
+        <p className="text-sm text-muted">
+          Order <strong className="text-ink">{cancelTarget?.orderId}</strong> has not been paid yet.
+          Cancelling removes it — it will never reach the kitchen.
+        </p>
+        <div className="flex gap-3 mt-5">
+          <button
+            type="button"
+            onClick={() => setCancelTarget(null)}
+            className="flex-1 min-h-[48px] rounded-full border-2 border-hairline font-extrabold text-sm text-muted"
+          >
+            Keep order
+          </button>
+          <button
+            type="button"
+            onClick={cancelUnpaid}
+            disabled={cancelBusy}
+            className="flex-1 min-h-[48px] rounded-full bg-red-600 text-white font-extrabold text-sm disabled:opacity-50"
+          >
+            {cancelBusy ? 'Cancelling…' : 'Yes, cancel'}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }
