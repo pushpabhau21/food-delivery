@@ -87,7 +87,7 @@ export default function Dashboard() {
     }
     const top5 = [...qtyMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
 
-    return { ordersToday: todays.length, revenueToday, pending, aov, buckets, top5 };
+    return { ordersToday: todays.length, revenueToday, pending, unpaid, aov, buckets, top5 };
   }, [orders]);
 
   if (!data) return <Spinner label="Loading dashboard…" />;
@@ -100,7 +100,7 @@ export default function Dashboard() {
       <p className="text-muted text-sm mt-1">Last 7 days · times in Asia/Kolkata</p>
 
       {/* Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mt-5">
         <Card label="Orders today" value={String(data.ordersToday)} />
         <Card label="Revenue today" value={rupees(data.revenueToday)} />
         <Card

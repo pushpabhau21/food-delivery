@@ -14,6 +14,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
+import { sameAddress } from '../lib/addresses.js';
 
 const userRef = (uid) => doc(db, 'users', uid);
 const addressesCol = (uid) => collection(db, 'users', uid, 'addresses');

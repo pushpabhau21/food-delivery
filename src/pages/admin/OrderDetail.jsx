@@ -156,6 +156,11 @@ export default function OrderDetail() {
 
   // Action buttons per current status.
   const actions = [];
+  if (order.status === 'awaiting_payment') {
+    // Unpaid: the customer has not confirmed payment — the only possible
+    // action is cancelling (reason optional). No confirm/reject, no bill.
+    actions.push({ to: 'cancelled', label: 'Cancel order', danger: true, needsReason: true });
+  }
   if (order.status === 'payment_submitted') {
     actions.push({ to: 'confirmed', label: '✔ Payment received – Confirm order', primary: true });
     actions.push({ to: 'rejected', label: '✖ Payment not received', danger: true, needsReason: true });
@@ -238,10 +243,36 @@ export default function OrderDetail() {
           <dl className="mt-3 space-y-2 text-sm">
             <Row label="Method" value={order.payment?.method === 'cod' ? 'Cash on Delivery' : 'UPI'} />
             {order.payment?.upiVpa && <Row label="UPI account" value={order.payment.upiVpa} />}
-            <Row label="UTR" value={order.payment?.utr || '—'} strong />
             <Row label="Coupon" value={order.couponCode || '—'} />
             <Row label="Discount" value={rupees(order.pricing?.discount || 0)} />
           </dl>
+          {/* UTR — prominent so the admin can match it in the bank/UPI app */}
+          <div className="mt-4 rounded-2xl bg-mint/60 p-4">
+            {order.payment?.utr ? (
+              <>
+                <p className="font-extrabold text-deep text-xs uppercase tracking-wide">UTR / reference</p>
+                <div className="flex items-center justify-between gap-3 mt-1">
+                  <p className="font-display font-extrabold text-xl text-ink break-all">{order.payment.utr}</p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(order.payment.utr);
+                        show('UTR copied.', 'success');
+                      } catch {
+                        /* clipboard blocked */
+                      }
+                    }}
+                    className="shrink-0 rounded-full bg-primary text-white text-xs font-extrabold px-4 min-h-[40px] hover:bg-deep"
+                  >
+                    Copy
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="font-bold text-muted text-sm">UTR: not provided</p>
+            )}
+          </div>
         </section>
       </div>
 
@@ -319,13 +350,16 @@ export default function OrderDetail() {
         )}
 
         <div className="flex flex-wrap gap-3 mt-4">
-          <button
-            type="button"
-            onClick={() => setPrintOpen(true)}
-            className="inline-flex items-center gap-2 min-h-[44px] rounded-full border-2 border-hairline bg-white text-ink font-bold text-xs px-5 hover:bg-mint"
-          >
-            <IconPrint /> Print bill
-          </button>
+          {/* No bill and no status message for an unpaid order. */}
+          {order.status !== 'awaiting_payment' && (
+            <button
+              type="button"
+              onClick={() => setPrintOpen(true)}
+              className="inline-flex items-center gap-2 min-h-[44px] rounded-full border-2 border-hairline bg-white text-ink font-bold text-xs px-5 hover:bg-mint"
+            >
+              <IconPrint /> Print bill
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setNoteOpen(true)}
@@ -333,14 +367,16 @@ export default function OrderDetail() {
           >
             Add internal note
           </button>
-          <a
-            href={waCustomer}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 min-h-[44px] rounded-full bg-deep text-white font-bold text-xs px-5 hover:bg-primary"
-          >
-            <IconWhatsApp className="w-4 h-4" /> Notify customer on WhatsApp
-          </a>
+          {order.status !== 'awaiting_payment' && (
+            <a
+              href={waCustomer}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 min-h-[44px] rounded-full bg-deep text-white font-bold text-xs px-5 hover:bg-primary"
+            >
+              <IconWhatsApp className="w-4 h-4" /> Notify customer on WhatsApp
+            </a>
+          )}
         </div>
 
         {showWhatsapp && (

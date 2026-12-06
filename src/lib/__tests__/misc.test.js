@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildUpiLink, isUpiConfigured, UpiNotConfiguredError } from '../upi.js';
 import { buildWhatsAppLink, buildOrderMessage, buildStatusMessage, normalizeWhatsAppNumber } from '../whatsapp.js';
-import { validateName, validatePhone, validatePincode, validateVpa, validateCouponCode, validateHttpsUrl } from '../validators.js';
+import { validateName, validatePhone, validatePincode, validateVpa, validateCouponCode, validateHttpsUrl, validatePaymentUtr } from '../validators.js';
 import { escapeCsvCell, toCsv } from '../csv.js';
 import { generateOrderId, isValidOrderId } from '../orderId.js';
 import { rupees, dateTime, timelineTime } from '../format.js';
@@ -100,6 +100,14 @@ describe('validators', () => {
   it('coupon code', () => {
     expect(validateCouponCode('dhk10')).toBeNull();
     expect(validateCouponCode('a b')).not.toBeNull();
+  });
+  it('payment UTR (Fix 2: optional, exactly 12 digits when entered)', () => {
+    expect(validatePaymentUtr('')).toBeNull();
+    expect(validatePaymentUtr('415212345678')).toBeNull();
+    expect(validatePaymentUtr('12345')).not.toBeNull(); // too short
+    expect(validatePaymentUtr('4152123456789')).not.toBeNull(); // too long
+    expect(validatePaymentUtr('41521234567A')).not.toBeNull(); // letters not allowed
+    expect(validatePaymentUtr('4152 1234 5678')).not.toBeNull(); // spaces not allowed
   });
   it('https URL', () => {
     expect(validateHttpsUrl('https://example.com/a.jpg')).toBeNull();

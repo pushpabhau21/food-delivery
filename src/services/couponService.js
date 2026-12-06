@@ -12,6 +12,7 @@ export const couponsCol = () => collection(db, 'coupons');
 
 /** Visible coupons for the cart chips (rules constrain the query to visible==true). */
 export function subscribeVisibleCoupons(cb, onError) {
+  if (!db) { cb([]); return () => {}; } // demo mode (Firebase not configured)
   const q = query(couponsCol(), where('visible', '==', true));
   return onSnapshot(
     q,
@@ -22,6 +23,7 @@ export function subscribeVisibleCoupons(cb, onError) {
 
 /** Exact lookup of one coupon (case-insensitive). */
 export async function getCoupon(rawCode) {
+  if (!db) return null; // demo mode
   const code = normalizeCouponCode(rawCode);
   if (!isValidCouponCodeFormat(code)) return null;
   const snap = await getDoc(couponRef(code));

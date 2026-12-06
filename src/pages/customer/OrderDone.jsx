@@ -87,27 +87,29 @@ export default function OrderDone() {
   return (
     <div className="mx-auto max-w-narrow px-4 pt-8 pb-32 text-center">
       {/* Celebration */}
-      <div className="w-20 h-20 rounded-full bg-mint text-primary grid place-items-center mx-auto">
-        <IconCheck className="w-10 h-10" />
+      <div className="w-[120px] h-[120px] rounded-full bg-mint text-primary grid place-items-center mx-auto">
+        <IconCheck className="w-14 h-14" />
       </div>
-      <p className="text-primary font-extrabold tracking-[0.3em] text-xs uppercase mt-5">Congratulations!</p>
-      <h1 className="font-display font-extrabold text-4xl sm:text-5xl text-ink mt-2">ORDER DONE</h1>
-      <p className="text-muted text-sm mt-3 max-w-md mx-auto">
+      <p className="text-primary font-bold tracking-[0.25em] text-[15px] uppercase mt-6">Congratulations!</p>
+      <h1 className="font-display font-extrabold text-[42px] leading-tight text-deep mt-2">
+        {isCod ? 'ORDER DONE' : 'PAYMENT SUBMITTED'}
+      </h1>
+      <p className="text-muted text-[18px] mt-3 max-w-md mx-auto">
         {isCod
           ? 'Your order has been placed. The restaurant will confirm it shortly.'
-          : 'Payment app opened with the exact amount. After payment, return here if WhatsApp does not open automatically and send your order to the restaurant.'}
+          : 'We will confirm your order as soon as we verify your payment.'}
       </p>
 
       {/* Dashed order card */}
-      <section className="border-2 border-dashed border-primary/40 bg-white rounded-3xl p-5 sm:p-6 mt-7 text-left shadow-card" aria-label="Order details">
+      <section className="border-2 border-dashed border-[#7CB99A] bg-white rounded-[32px] p-[26px] mt-7 text-left shadow-card" aria-label="Order details">
         <p className="text-[11px] font-extrabold tracking-[0.2em] text-muted uppercase">Order ID</p>
         <div className="flex items-center gap-3 mt-1">
-          <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-ink break-all">{order.orderId}</h2>
+          <h2 className="font-display font-extrabold text-[28px] sm:text-[32px] text-ink break-all">{order.orderId}</h2>
           <button
             type="button"
             onClick={copyId}
             aria-label="Copy order ID"
-            className="w-10 h-10 rounded-full bg-mint text-primary grid place-items-center hover:bg-primary hover:text-white transition-colors shrink-0"
+            className="w-[46px] h-[46px] rounded-[14px] bg-mint text-primary grid place-items-center hover:bg-primary hover:text-white transition-colors shrink-0"
           >
             <IconCopy />
           </button>
@@ -171,11 +173,11 @@ export default function OrderDone() {
       </section>
 
       {/* Actions */}
-      <div className="mt-7 space-y-3 max-w-md mx-auto">
+      <div className="mt-7 grid gap-3 sm:grid-cols-3 max-w-narrow mx-auto">
         <button
           type="button"
           onClick={() => navigate(`/orders/${order.orderId}`)}
-          className="w-full rounded-full bg-primary text-white font-extrabold text-sm uppercase tracking-wide min-h-[52px] hover:bg-deep transition-colors"
+          className="w-full rounded-[16px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide h-14 hover:bg-deep transition-colors"
         >
           Track Order
         </button>
@@ -183,13 +185,13 @@ export default function OrderDone() {
           href={waLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full rounded-full border-2 border-primary text-primary font-extrabold text-sm uppercase tracking-wide min-h-[52px] px-6 inline-flex items-center justify-center gap-2 hover:bg-mint transition-colors"
+          className="w-full rounded-[16px] border-[1.5px] border-primary text-primary font-extrabold text-sm uppercase tracking-wide h-14 px-4 inline-flex items-center justify-center gap-2 hover:bg-mint transition-colors"
         >
           <IconWhatsApp className="w-5 h-5" /> Send order on WhatsApp
         </a>
         <Link
           to="/"
-          className="w-full rounded-full bg-white border border-hairline text-ink font-extrabold text-sm uppercase tracking-wide min-h-[52px] px-6 inline-flex items-center justify-center hover:bg-mint transition-colors"
+          className="w-full rounded-[16px] bg-white border border-hairline text-ink font-extrabold text-sm uppercase tracking-wide h-14 px-6 inline-flex items-center justify-center hover:bg-mint transition-colors"
         >
           Back to home
         </Link>

@@ -1,5 +1,5 @@
 // StickyCartBar — deep-green bar above the bottom nav while the cart has
-// items: "N ITEMS / ₹total" on the left, "VIEW CART →" on the right (4.2).
+// items: "N ITEMS / ₹total" left, white "VIEW CART →" right (screenshot #31).
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext.jsx';
@@ -16,23 +16,23 @@ export default function StickyCartBar() {
 
   return (
     <div
-      className="fixed inset-x-0 z-40 px-3 pointer-events-none"
-      style={{ bottom: 'calc(56px + env(safe-area-inset-bottom) + 10px)' }}
+      className="fixed inset-x-0 z-40 px-4 pointer-events-none"
+      style={{ bottom: 'calc(86px + env(safe-area-inset-bottom) + 10px)' }}
     >
-      <div className="mx-auto max-w-narrow pointer-events-auto">
+      <div className="mx-auto max-w-home pointer-events-auto">
         <button
           type="button"
           onClick={() => navigate('/cart')}
-          className="w-full bg-deep text-white rounded-2xl shadow-bar px-5 py-3 flex items-center justify-between gap-4 active:scale-[0.99] transition-transform"
+          className="w-full bg-deep text-white rounded-[24px] shadow-bar px-5 py-3.5 flex items-center justify-between gap-4 active:scale-[0.99] transition-transform"
           aria-label={`View cart, ${itemsLabel(count)}, ${rupees(itemTotal)}`}
         >
           <span className="text-left">
-            <span className="block text-[11px] font-bold tracking-widest text-mint/80 uppercase">
+            <span className="block text-[11px] font-bold tracking-[0.14em] text-white/80 uppercase">
               {itemsLabel(count)}
             </span>
-            <span className="block font-display font-extrabold text-2xl leading-tight">{rupees(itemTotal)}</span>
+            <span className="block font-display font-extrabold text-[28px] leading-tight">{rupees(itemTotal)}</span>
           </span>
-          <span className="bg-white text-deep font-extrabold text-sm rounded-full px-5 py-2.5 whitespace-nowrap">
+          <span className="bg-white text-deep font-extrabold text-sm rounded-[14px] px-5 h-12 inline-flex items-center whitespace-nowrap">
             VIEW CART →
           </span>
         </button>

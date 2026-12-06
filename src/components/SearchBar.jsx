@@ -19,14 +19,14 @@ const SearchBar = forwardRef(function SearchBar({ value, onChange, filterCount, 
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Looking for something delicious?"
-          className="w-full h-13 min-h-[52px] rounded-2xl bg-white border border-hairline pl-12 pr-4 text-sm font-medium text-ink placeholder:text-muted shadow-card focus:outline-none focus:ring-2 focus:ring-primary"
+          className="w-full h-11 sm:h-[52px] rounded-[16px] bg-white border border-hairline pl-12 pr-4 text-[15px] font-medium text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary"
         />
       </div>
       <button
         type="button"
         onClick={onFilterClick}
         aria-label={filterCount > 0 ? `Filters, ${filterCount} active` : 'Filters'}
-        className="relative w-13 h-13 min-w-[52px] min-h-[52px] rounded-2xl bg-white border border-hairline text-deep grid place-items-center shadow-card hover:bg-mint transition-colors"
+        className="relative w-11 h-11 sm:w-[52px] sm:h-[52px] rounded-[16px] bg-white border border-hairline text-deep grid place-items-center hover:bg-mint transition-colors shrink-0"
       >
         <IconFilter />
         {filterCount > 0 && (

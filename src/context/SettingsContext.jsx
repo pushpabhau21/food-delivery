@@ -11,12 +11,12 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 const SettingsContext = createContext(null);
 
 export function SettingsProvider({ children }) {
-  const { user, configured } = useAuth();
+  const { configured } = useAuth();
   const [remote, setRemote] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!configured || !user) {
+    if (!configured) {
       setRemote(null);
       setLoading(false);
       return undefined;
@@ -33,7 +33,7 @@ export function SettingsProvider({ children }) {
       }
     );
     return unsub;
-  }, [user, configured]);
+  }, [configured]);
 
   const value = useMemo(() => {
     const fallback = buildSeedSettings();

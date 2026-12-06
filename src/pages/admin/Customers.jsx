@@ -1,5 +1,5 @@
 // Customers (read-only, section 7.8) — profiles + order stats, search by
-// name/phone, tap to see their orders. Personal-data notice at the top.
+// name, phone or email, tap to see their orders. Personal-data notice on top.
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -42,6 +42,7 @@ export default function Customers() {
     ? users.filter(
         (u) =>
           String(u.name || '').toLowerCase().includes(q) ||
+          String(u.email || '').toLowerCase().includes(q) ||
           String(u.phone || '').includes(q.replace(/\D/g, ''))
       )
     : users;
@@ -58,7 +59,7 @@ export default function Customers() {
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by name or phone"
+        placeholder="Search by name, phone or email"
         aria-label="Search customers"
         className="w-full min-h-[46px] rounded-2xl border border-hairline bg-white px-4 text-sm mt-4 focus:outline-none focus:ring-2 focus:ring-primary"
       />
@@ -79,6 +80,7 @@ export default function Customers() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-bold text-ink">{u.name || 'Unnamed'}</p>
+                      <p className="text-muted text-xs mt-0.5">{u.email || 'No email'}</p>
                       <p className="text-muted text-xs mt-0.5">{u.phone || 'No phone'}</p>
                     </div>
                     <div className="text-right text-sm">

@@ -38,7 +38,7 @@ export default function Cart() {
   const { resolved, count, itemTotal, setQty, clear, hasUnavailable } = useCart();
   const { settings } = useSettings();
   const { menu, items: menuItems } = useMenu();
-  const { user, profile } = useAuth();
+  const { user, profile, isVerified } = useAuth();
   const { show } = useToast();
   const navigate = useNavigate();
 
@@ -56,7 +56,9 @@ export default function Cart() {
   const [saving, setSaving] = useState(false);
   const [priceWarning, setPriceWarning] = useState(null);
   const [serverTotals, setServerTotals] = useState(null);
+  const [autoFilled, setAutoFilled] = useState(false); // form filled from saved address
   const placingRef = useRef(false);
+  const prefilledRef = useRef(false); // auto-fill runs once per visit
 
   // ---- Saved addresses ---------------------------------------------------
   useEffect(() => {
@@ -188,6 +190,7 @@ export default function Cart() {
   // ---- Address helpers ----------------------------------------------------
   function pickAddress(a) {
     setSelectedAddressId(a.id);
+    setAutoFilled(false);
     setForm((f) => ({
       ...f,
       name: a.name || f.name,
@@ -201,12 +204,23 @@ export default function Cart() {
 
   function addNewAddress() {
     setSelectedAddressId(null);
+    setAutoFilled(false);
     setForm((f) => ({ ...EMPTY_FORM, name: f.name, phone: f.phone }));
     setTouched(false);
   }
 
   // ---- Place order --------------------------------------------------------
   async function proceed() {
+    // Part C: guests may fill the cart but must sign in (verified) to order.
+    // The cart lives in localStorage, so it survives the login round-trip.
+    if (!user) {
+      navigate('/login', { state: { from: { pathname: '/cart' } } });
+      return;
+    }
+    if (!isVerified) {
+      navigate('/login', { state: { from: { pathname: '/cart' } } });
+      return;
+    }
     if (!canProceed || placingRef.current) return; // idempotent: guard double-tap
     placingRef.current = true;
     setSaving(true);
@@ -292,6 +306,13 @@ export default function Cart() {
 
       const orderId = await orderService.createOrder({ uid: user.uid, order });
 
+      // Keep the profile phone current so the admin can always see it.
+      try {
+        await userService.updateProfile(user.uid, { phone: form.phone.replace(/\D/g, '').slice(-10) });
+      } catch {
+        /* non-critical: the order already carries the phone */
+      }
+
       // (d) Optionally save the address for next time.
       if (saveAddress && form.address.trim().length >= 10) {
         try {
@@ -332,17 +353,17 @@ export default function Cart() {
       <div className="mx-auto max-w-narrow px-4 pt-6 pb-32">
         <BackLink />
         <Overline>Your cart</Overline>
-        <h1 className="font-display font-extrabold text-3xl text-ink mt-1">Order summary</h1>
-        <div className="bg-white rounded-3xl shadow-card mt-6 p-10 text-center border border-hairline/60">
-          <div className="w-20 h-20 rounded-full bg-mint text-primary grid place-items-center mx-auto text-4xl" aria-hidden="true">
+        <h1 className="font-display font-extrabold text-[38px] leading-tight text-ink mt-1">Order summary</h1>
+        <div className="bg-white rounded-[40px] shadow-card mt-6 p-10 text-center">
+          <div className="w-[100px] h-[100px] rounded-full bg-mint text-primary grid place-items-center mx-auto text-4xl" aria-hidden="true">
             🛒
           </div>
-          <h2 className="font-display font-extrabold text-xl mt-4">Your cart is empty</h2>
-          <p className="text-muted text-sm mt-1">Add something delicious from the menu.</p>
+          <h2 className="font-display font-extrabold text-[28px] mt-4">Your cart is empty</h2>
+          <p className="text-muted text-[20px] mt-1">Add something delicious from the menu.</p>
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="mt-6 rounded-full bg-primary text-white font-extrabold text-sm uppercase tracking-wide px-8 py-3.5 min-h-[48px] hover:bg-deep transition-colors"
+            className="mt-6 rounded-[20px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide px-8 h-[69px] w-full sm:w-[226px] hover:bg-deep transition-colors"
           >
             Browse Menu
           </button>
@@ -358,7 +379,7 @@ export default function Cart() {
       <div className="flex items-end justify-between gap-3 mt-4">
         <div>
           <Overline>Your cart</Overline>
-          <h1 className="font-display font-extrabold text-3xl text-ink mt-1">Order summary</h1>
+          <h1 className="font-display font-extrabold text-[38px] leading-tight text-ink mt-1">Order summary</h1>
         </div>
         <p className="text-muted font-semibold text-sm pb-1">{itemsLabel(count)}</p>
       </div>
@@ -383,30 +404,30 @@ export default function Cart() {
       {/* ---- Item cards ---- */}
       <ul className="mt-5 space-y-3">
         {resolved.map(({ item, qty, lineTotal }) => (
-          <li key={item.id} className="bg-white rounded-3xl shadow-card p-3.5 flex gap-3.5 items-center border border-hairline/60">
+          <li key={item.id} className="bg-white rounded-[28px] shadow-card p-4 flex gap-3.5 items-center">
             <img
               src={item.image || `/images/category-${item.categoryId}.jpg`}
               alt=""
               width={100}
               height={100}
               loading="lazy"
-              className="w-[92px] h-[92px] sm:w-[100px] sm:h-[100px] rounded-2xl object-cover shrink-0 bg-mint"
+              className="w-[76px] h-[76px] sm:w-[100px] sm:h-[100px] rounded-[14px] object-cover shrink-0 bg-mint"
             />
             <div className="flex-1 min-w-0">
-              <p className="font-bold uppercase tracking-wide text-[15px] text-ink leading-snug">{item.name}</p>
-              <p className="text-muted text-sm mt-0.5">{rupees(item.price)} each</p>
+              <p className="font-medium uppercase text-[17px] sm:text-[22px] text-ink leading-snug">{item.name}</p>
+              <p className="text-muted text-base mt-0.5">{rupees(item.price)} each</p>
               <div className="mt-2.5">
-                <StepperButton qty={qty} onChange={(n) => setQty(item.id, n)} label={`${item.name} quantity`} />
+                <StepperButton qty={qty} onChange={(n) => setQty(item.id, n)} label={`${item.name} quantity`} variant="beige" />
               </div>
             </div>
-            <p className="font-display font-extrabold text-lg text-ink shrink-0">{rupees(lineTotal)}</p>
+            <p className="font-bold text-[19px] sm:text-[22px] text-ink shrink-0">{rupees(lineTotal)}</p>
           </li>
         ))}
       </ul>
 
       {/* ---- Offers & bill ---- */}
-      <section className="bg-white rounded-3xl shadow-card mt-5 p-5 border border-hairline/60" aria-label="Offers and bill">
-        <h2 className="font-display font-extrabold text-lg text-ink">Offers &amp; bill</h2>
+      <section className="bg-white rounded-[28px] shadow-card mt-5 p-5" aria-label="Offers and bill">
+        <h2 className="font-display font-extrabold text-[24px] text-ink">Offers &amp; bill</h2>
 
         <div className="flex gap-2 mt-3">
           <label htmlFor="coupon-code" className="sr-only">
@@ -422,13 +443,13 @@ export default function Cart() {
             }}
             placeholder="Coupon code"
             maxLength={20}
-            className="flex-1 min-h-[48px] rounded-2xl border border-hairline bg-cream px-4 text-sm font-semibold uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-primary"
+            className="flex-1 h-[55px] rounded-[18px] border border-hairline bg-beige px-4 text-base font-semibold uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <button
             type="button"
             onClick={() => applyCoupon(couponInput)}
             disabled={couponBusy || !couponInput.trim()}
-            className="rounded-2xl bg-primary text-white font-extrabold text-sm px-5 min-h-[48px] hover:bg-deep transition-colors disabled:opacity-50"
+            className="rounded-[18px] bg-primary text-white font-extrabold text-base px-5 w-[94px] h-[55px] hover:bg-deep transition-colors disabled:opacity-50"
           >
             {couponBusy ? '…' : 'APPLY'}
           </button>
@@ -439,8 +460,8 @@ export default function Cart() {
           </p>
         )}
 
-        <dl className="mt-4 space-y-2.5 text-sm">
-          <Row label="Item Total" value={rupees(totals.itemTotal)} />
+        <dl className="mt-5 space-y-[18px] text-base">
+          <Row label="Item Total" value={rupees(totals.itemTotal)} strong />
           {totals.discount > 0 && (
             <div className="flex items-center justify-between text-primary font-bold">
               <dt>
@@ -486,7 +507,7 @@ export default function Cart() {
                 key={c.id}
                 type="button"
                 onClick={() => applyCoupon(c.id)}
-                className="rounded-full bg-mint text-primary text-xs font-extrabold px-3.5 py-2 min-h-[36px] hover:bg-primary hover:text-white transition-colors"
+                className="rounded-[12px] bg-mint text-deep text-sm font-bold px-3.5 h-[31px] inline-flex items-center hover:bg-primary hover:text-white transition-colors"
               >
                 {couponChipLabel(c)}
               </button>
@@ -496,17 +517,23 @@ export default function Cart() {
       </section>
 
       {/* ---- Delivery details (saved addresses) ---- */}
-      <section className="bg-white rounded-3xl shadow-card mt-5 p-5 border border-hairline/60" aria-label="Delivery details">
+      <section className="bg-white rounded-[28px] shadow-card mt-5 p-5" aria-label="Delivery details">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display font-extrabold text-lg text-ink">Delivery details</h2>
+          <h2 className="font-display font-extrabold text-[26px] text-ink">Delivery details</h2>
           <button
             type="button"
             onClick={addNewAddress}
-            className="text-primary font-extrabold text-sm min-h-[44px] hover:underline"
+            className="text-primary font-semibold text-[18px] min-h-[44px] hover:underline whitespace-nowrap"
           >
             + Add new address
           </button>
         </div>
+
+        {autoFilled && (
+          <p className="text-primary text-sm font-bold mt-2" role="status">
+            Delivering to your saved address. Change it below.
+          </p>
+        )}
 
         {addresses.length > 0 && (
           <ul className="mt-3 space-y-2">
@@ -535,8 +562,8 @@ export default function Cart() {
       </section>
 
       {/* ---- Customer details ---- */}
-      <section className="bg-white rounded-3xl shadow-card mt-5 p-5 border border-hairline/60" aria-label="Customer details">
-        <h2 className="font-display font-extrabold text-lg text-ink mb-4">Customer details</h2>
+      <section className="bg-white rounded-[28px] shadow-card mt-5 p-5" aria-label="Customer details">
+        <h2 className="font-display font-extrabold text-[26px] text-ink mb-4">Customer details</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field id="c-name" label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} error={touched ? errors.name : null} autoComplete="name" />
           <Field id="c-phone" label="Phone Number" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v.replace(/\D/g, '').slice(0, 10) })} error={touched ? errors.phone : null} autoComplete="tel" />
@@ -557,7 +584,7 @@ export default function Cart() {
             autoComplete="postal-code"
           />
           <div className="sm:col-span-2">
-            <label htmlFor="c-address" className="block text-xs font-bold text-muted mb-1.5">
+            <label htmlFor="c-address" className="block text-base font-bold text-ink mb-1.5">
               Full Delivery Address
             </label>
             <textarea
@@ -567,7 +594,7 @@ export default function Cart() {
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
               autoComplete="street-address"
-              className={`w-full rounded-2xl border bg-cream px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary ${
+              className={`w-full rounded-[16px] border bg-beige px-4 py-3 text-[17px] sm:text-[20px] focus:outline-none focus:ring-2 focus:ring-primary ${
                 touched && errors.address ? 'border-red-400' : 'border-hairline'
               }`}
             />
@@ -627,9 +654,9 @@ export default function Cart() {
       {/* ---- Sticky proceed bar ---- */}
       <div
         className="fixed inset-x-0 z-40 px-3 pointer-events-none"
-        style={{ bottom: 'calc(56px + env(safe-area-inset-bottom) + 10px)' }}
+        style={{ bottom: 'calc(86px + env(safe-area-inset-bottom) + 10px)' }}
       >
-        <div className="mx-auto max-w-narrow pointer-events-auto bg-deep text-white rounded-2xl shadow-bar px-5 py-3 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-narrow pointer-events-auto bg-deep text-white rounded-[24px] shadow-bar px-5 py-3.5 flex items-center justify-between gap-4">
           <span className="text-left">
             <span className="block text-[11px] font-bold tracking-widest text-mint/80 uppercase">To Pay</span>
             <span className="block font-display font-extrabold text-2xl leading-tight">{rupees(totals.total)}</span>
@@ -645,11 +672,13 @@ export default function Cart() {
               type="button"
               onClick={() => {
                 setTouched(true);
-                if (canProceed) proceed();
+                proceed();
               }}
-              disabled={!canProceed}
-              className={`rounded-full font-extrabold text-sm px-6 min-h-[48px] transition-colors ${
-                canProceed ? 'bg-white text-deep hover:bg-mint' : 'bg-white/40 text-white/80 cursor-not-allowed'
+              disabled={saving || count === 0 || (Boolean(user) && isVerified && !canProceed)}
+              className={`rounded-[16px] font-extrabold text-sm px-6 h-[54px] transition-colors ${
+                !saving && (canProceed || !user || !isVerified)
+                  ? 'bg-white text-deep hover:bg-mint'
+                  : 'bg-white/40 text-white/80 cursor-not-allowed'
               }`}
             >
               {saving ? 'Placing…' : proceedLabel}
@@ -665,7 +694,7 @@ export default function Cart() {
 
 function BackLink() {
   return (
-    <Link to="/" className="inline-flex items-center gap-1.5 text-primary font-extrabold text-sm min-h-[44px] hover:underline">
+    <Link to="/" className="inline-flex items-center gap-1.5 text-primary font-semibold text-[18px] min-h-[44px] hover:underline">
       <IconArrowLeft className="w-4 h-4" /> Back to menu
     </Link>
   );
@@ -675,11 +704,11 @@ function Overline({ children }) {
   return <p className="text-[11px] font-extrabold tracking-[0.2em] text-muted uppercase">{children}</p>;
 }
 
-function Row({ label, value }) {
+function Row({ label, value, strong = false }) {
   return (
-    <div className="flex items-center justify-between text-ink">
-      <dt className="font-semibold text-muted">{label}</dt>
-      <dd className="font-bold">{value}</dd>
+    <div className="flex items-center justify-between">
+      <dt className={strong ? 'font-semibold text-ink' : 'text-muted'}>{label}</dt>
+      <dd className={strong ? 'font-bold text-ink' : 'text-ink'}>{value}</dd>
     </div>
   );
 }
@@ -687,7 +716,7 @@ function Row({ label, value }) {
 function Field({ id, label, value, onChange, error, type = 'text', ...rest }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-bold text-muted mb-1.5">
+      <label htmlFor={id} className="block text-base font-bold text-ink mb-1.5">
         {label}
       </label>
       <input
@@ -695,7 +724,7 @@ function Field({ id, label, value, onChange, error, type = 'text', ...rest }) {
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full min-h-[48px] rounded-2xl border bg-cream px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary ${
+        className={`w-full h-[55px] rounded-[16px] border bg-beige px-4 text-[17px] sm:text-[20px] focus:outline-none focus:ring-2 focus:ring-primary ${
           error ? 'border-red-400' : 'border-hairline'
         }`}
         {...rest}

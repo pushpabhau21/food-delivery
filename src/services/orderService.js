@@ -116,12 +116,15 @@ export function subscribeMyOrders(uid, cb, onError) {
 }
 
 /**
- * Admin order list. `filter` = 'needs' | 'active' | 'completed' | 'cancelled' | 'all'.
- * Newest first, 100 per page with cursor paging (section 7.3).
+ * Admin order list. `filter` = 'needs' | 'unpaid' | 'active' | 'completed' | 'cancelled' | 'all'.
+ * 'needs' = payment_submitted + placed (the alert/badge set). 'unpaid' =
+ * awaiting_payment (prepaid checkouts the customer never confirmed — mostly
+ * abandoned, never alerted). Newest first, 100 per page (section 7.3).
  */
 export function adminOrdersQuery(filter, pageSize = 100, cursor = null) {
   const statusSets = {
     needs: ['payment_submitted', 'placed'],
+    unpaid: ['awaiting_payment'],
     active: ['confirmed', 'preparing', 'out_for_delivery'],
     completed: ['delivered'],
     cancelled: ['rejected', 'cancelled'],
@@ -212,6 +215,53 @@ export async function submitUtr(orderId, utr) {
     if (order.payment?.utr) throw new Error('UTR was already submitted for this order.');
     tx.update(ref, {
       payment: { ...order.payment, utr: String(utr).trim() },
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
+/** Customer confirms they have paid: awaiting_payment → payment_submitted (optional 12-digit UTR). */
+export async function confirmPaymentSubmitted({ orderId, utr = '' }) {
+  const cleanUtr = String(utr || '').trim() || null;
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'orders', orderId);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Order not found');
+    const data = snap.data();
+    if (data.status !== 'awaiting_payment') {
+      throw new Error('This order is no longer awaiting payment.');
+    }
+    const history = Array.isArray(data.statusHistory) ? data.statusHistory : [];
+    const payment = { ...(data.payment || {}), utr: cleanUtr };
+    tx.update(ref, {
+      status: 'payment_submitted',
+      payment,
+      statusHistory: [
+        ...history,
+        { status: 'payment_submitted', by: 'customer', at: Timestamp.now() },
+      ],
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
+/** Customer cancels their own unpaid order: awaiting_payment → cancelled. */
+export async function cancelMyUnpaidOrder({ orderId }) {
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'orders', orderId);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Order not found');
+    const data = snap.data();
+    if (data.status !== 'awaiting_payment') {
+      throw new Error('Only unpaid orders can be cancelled here.');
+    }
+    const history = Array.isArray(data.statusHistory) ? data.statusHistory : [];
+    tx.update(ref, {
+      status: 'cancelled',
+      statusHistory: [
+        ...history,
+        { status: 'cancelled', by: 'customer', at: Timestamp.now() },
+      ],
       updatedAt: serverTimestamp(),
     });
   });

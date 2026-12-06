@@ -21,13 +21,13 @@ export default function ItemRow({ item, index }) {
   }
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3.5 border-t border-hairline first:border-t-0">
-      <span className="w-7 h-7 rounded-full bg-mint text-primary text-xs font-extrabold grid place-items-center shrink-0">
+    <li className="flex items-center gap-3 px-2 sm:px-4 py-3 sm:py-4 border-t border-hairline first:border-t-0">
+      <span className="w-8 h-8 rounded-full bg-mint text-primary text-[13px] font-bold grid place-items-center shrink-0">
         {index}
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="font-bold text-[15px] uppercase tracking-wide text-ink leading-snug break-words">
+        <p className="font-medium text-[16px] sm:text-[22px] uppercase text-ink leading-snug break-words">
           {item.name}
           {item.jain && (
             <span className="inline-flex items-center gap-1 ml-1.5 text-primary align-middle" title="Jain option available">
@@ -36,7 +36,7 @@ export default function ItemRow({ item, index }) {
             </span>
           )}
         </p>
-        <p className="font-display font-extrabold text-base text-ink mt-0.5">{rupees(item.price)}</p>
+        <p className="font-bold text-[16px] sm:text-[20px] text-ink mt-0.5">{rupees(item.price)}</p>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
@@ -50,7 +50,7 @@ export default function ItemRow({ item, index }) {
             <button
               type="button"
               onClick={buyNow}
-              className="rounded-full bg-primary text-white font-extrabold text-xs uppercase tracking-wide px-4 py-2.5 min-h-[44px] hover:bg-deep transition-colors"
+              className="rounded-[12px] bg-primary text-white font-extrabold text-xs sm:text-sm uppercase px-3 sm:px-0 sm:w-[112px] h-11 sm:h-12 inline-flex items-center justify-center hover:bg-deep transition-colors"
             >
               Buy Now
             </button>
@@ -60,7 +60,7 @@ export default function ItemRow({ item, index }) {
             <button
               type="button"
               onClick={() => add(item.id, 1)}
-              className="rounded-full bg-white border-2 border-primary text-primary font-extrabold text-xs uppercase tracking-wide px-4 py-2 min-h-[44px] hover:bg-mint transition-colors"
+              className="rounded-[12px] bg-white border-2 border-primary text-primary font-extrabold text-xs sm:text-sm uppercase px-3 sm:px-0 sm:w-[116px] h-11 sm:h-12 inline-flex items-center justify-center hover:bg-mint transition-colors"
             >
               Add Now
             </button>

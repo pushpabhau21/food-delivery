@@ -23,22 +23,22 @@ export default function BestSellerCard({ item, category }) {
   }
 
   return (
-    <article className="w-[215px] shrink-0 bg-white rounded-3xl shadow-card overflow-hidden border border-hairline/60 flex flex-col">
+    <article className="w-[240px] shrink-0 bg-white rounded-[24px] shadow-card overflow-hidden flex flex-col">
       <img
         src={src}
         alt={item.name}
-        width={215}
-        height={140}
+        width={240}
+        height={160}
         loading="lazy"
         onError={() => setImgFailed(true)}
-        className="w-full h-[140px] object-cover"
+        className="w-full h-[160px] object-cover"
       />
       <div className="p-3.5 flex flex-col gap-2 flex-1">
         <div className="flex items-center gap-2">
           <VegMark />
-          <span className="text-gold text-[11px] font-extrabold tracking-wide">★ BESTSELLER</span>
+          <span className="text-gold text-[13px] font-extrabold tracking-wide">★ BESTSELLER</span>
         </div>
-        <h3 className="font-bold text-[13.5px] uppercase tracking-wide text-ink truncate" title={item.name}>
+        <h3 className="font-semibold text-[22px] uppercase text-ink truncate leading-tight" title={item.name}>
           {item.name}
         </h3>
         <p className="text-muted text-xs -mt-1">{category?.name || ''}</p>
@@ -50,7 +50,7 @@ export default function BestSellerCard({ item, category }) {
             <button
               type="button"
               onClick={() => add(item.id, 1)}
-              className="flex-1 rounded-full bg-white border-2 border-primary text-primary font-extrabold text-xs uppercase py-2.5 min-h-[42px] hover:bg-mint transition-colors"
+              className="flex-1 rounded-[12px] bg-white border-[1.5px] border-primary text-primary font-extrabold text-sm uppercase h-10 hover:bg-mint transition-colors"
             >
               Add
             </button>
@@ -58,7 +58,7 @@ export default function BestSellerCard({ item, category }) {
           <button
             type="button"
             onClick={buyNow}
-            className="flex-1 rounded-full bg-primary text-white font-extrabold text-xs uppercase py-2.5 min-h-[42px] hover:bg-deep transition-colors"
+            className="flex-1 rounded-[12px] bg-primary text-white font-extrabold text-sm uppercase h-10 hover:bg-deep transition-colors"
           >
             Buy
           </button>

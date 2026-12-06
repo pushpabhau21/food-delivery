@@ -1,9 +1,15 @@
 // App — routes for the customer app + the lazy-loaded admin area.
 // The admin chunk is split with React.lazy so customers never download it.
+//
+// Part C routing: Home / Privacy / Cart are PUBLIC (guests can browse and
+// use the cart). Pay, Order Done, Orders, Order Detail and Account are
+// PROTECTED — they need a signed-in, email-verified customer with a profile;
+// everyone else is sent to /login with the target page remembered.
 
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider.jsx';
+import { needsLogin, postLoginPath } from './lib/authHelpers.js';
 import CustomerLayout from './components/CustomerLayout.jsx';
 import { Spinner } from './components/Loading.jsx';
 import { isFirebaseConfigured } from './firebase.js';
@@ -20,25 +26,29 @@ import Privacy from './pages/customer/Privacy.jsx';
 
 const AdminApp = lazy(() => import('./pages/admin/AdminApp.jsx'));
 
-// Customer routes need a signed-in user WITH a profile; otherwise → /login.
+// Protected customer pages: signed-in + verified + profile, else /login.
 function RequireCustomer({ children }) {
-  const { user, profile, profileLoaded, authReady } = useAuth();
+  const { user, profile, profileLoaded, authReady, isVerified } = useAuth();
   const location = useLocation();
   if (!authReady) return <Spinner label="Getting things ready…" />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
-  // Profile snapshot arrives just after auth — wait instead of bouncing a
-  // refreshing user through /login (which then redirects home).
+  if (needsLogin({ user, isVerified, profile, profileLoaded })) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
   if (!profileLoaded) return <Spinner label="Getting your profile…" />;
-  if (!profile) return <Navigate to="/login" replace state={{ from: location }} />;
   return children;
 }
 
-// Login is only for people without a profile.
+// A signed-in, verified customer with a profile who opens /login is sent
+// onward (remembered target or home). Signed-out visitors and unverified
+// users (verify-email screen) may stay.
 function LoginGate({ children }) {
-  const { user, profile, profileLoaded, authReady } = useAuth();
+  const { user, profile, profileLoaded, authReady, isVerified } = useAuth();
+  const location = useLocation();
   if (!authReady) return <Spinner label="Getting things ready…" />;
-  if (user && profile) return <Navigate to="/" replace />;
-  if (user && !profileLoaded) return <Spinner label="Getting things ready…" />;
+  if (user && isVerified && !profileLoaded) return <Spinner label="Getting things ready…" />;
+  if (user && isVerified && profile) {
+    return <Navigate to={postLoginPath(location.state?.from)} replace />;
+  }
   return children;
 }
 
@@ -76,6 +86,14 @@ export default function App() {
           }
         />
 
+        {/* Public layout: guests can browse the menu and use the cart */}
+        <Route element={<CustomerLayout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/privacy" element={<Privacy />} />
+        </Route>
+
+        {/* Protected: needs a signed-in, verified customer with a profile */}
         <Route
           element={
             <RequireCustomer>
@@ -83,14 +101,11 @@ export default function App() {
             </RequireCustomer>
           }
         >
-          <Route path="/" element={<Home />} />
-          <Route path="/cart" element={<CartPage />} />
           <Route path="/pay/:orderId" element={<Pay />} />
           <Route path="/order/:orderId/done" element={<OrderDone />} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/orders/:orderId" element={<OrderDetail />} />
           <Route path="/account" element={<Account />} />
-          <Route path="/privacy" element={<Privacy />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
