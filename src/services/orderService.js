@@ -63,7 +63,13 @@ export async function createOrder({ uid, order }) {
     if (!isValidOrderId(orderId)) continue;
 
     // Cheap collision probe (rules also deny overwriting an existing ID).
-    const probe = await getDoc(orderRef(orderId));
+    let probe;
+    try {
+      probe = await getDoc(orderRef(orderId));
+    } catch (err) {
+      err.step = 'probe';
+      throw err;
+    }
     if (probe.exists()) {
       lastError = new Error('Order ID collision, retrying…');
       continue;
@@ -78,11 +84,13 @@ export async function createOrder({ uid, order }) {
         updatedAt: serverTimestamp(),
       });
       // Anti-spam handshake: rules require lastOrderAt == request.time here,
-      // and the PREVIOUS value must be missing or ≥ 20 s old.
+      // and the PREVIOUS value must be missing or ≥ 10 s old.
       batch.update(doc(db, 'users', uid), { lastOrderAt: serverTimestamp() });
       await batch.commit();
       return orderId;
     } catch (err) {
+      // A commit is atomic: the SDK cannot say which of its writes failed.
+      err.step = 'batch-orders+batch-users';
       lastError = err;
       //  already-exists → retry with a fresh ID; anything else → rethrow.
       if (!isAlreadyExists(err)) throw err;
