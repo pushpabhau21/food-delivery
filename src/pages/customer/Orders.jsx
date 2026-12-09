@@ -6,13 +6,15 @@ import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { useMenu } from '../../context/MenuContext.jsx';
 import FoodImage from '../../components/FoodImage.jsx';
+import Modal from '../../components/Modal.jsx';
 import { resolveItemImage } from '../../services/imageService.js';
 import { useToast } from '../../components/Toast.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { EmptyState, Spinner } from '../../components/Loading.jsx';
 import { IconBox } from '../../components/icons.jsx';
 import { rupees, dateTime, itemsLabel } from '../../lib/format.js';
-import { subscribeMyOrders, cancelMyUnpaidOrder } from '../../services/orderService.js';import { STATUS_CHIPS } from '../../config/constants.js';
+import { subscribeMyOrders, cancelMyUnpaidOrder } from '../../services/orderService.js';
+import { STATUS_CHIPS } from '../../config/constants.js';
 
 export default function Orders() {
   const { user } = useAuth();
@@ -22,19 +24,45 @@ export default function Orders() {
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState(undefined); // undefined = loading
+  const [error, setError] = useState(null);
   const [reorderBusy, setReorderBusy] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null); // unpaid order to cancel
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [retryTick, setRetryTick] = useState(0); // bump to re-subscribe
 
   // Live subscription: the customer's latest 50 orders, newest first.
   useEffect(() => {
     if (!user) return undefined;
+    setError(null);
     return subscribeMyOrders(
       user.uid,
-      (list) => setOrders(list),
-      () => setOrders([])
+      (list) => {
+        setError(null);
+        setOrders(list);
+      },
+      () => {
+        // Never leave the page blank: explain it and offer a retry.
+        setError('Could not load your orders.');
+        setOrders(undefined);
+      }
     );
-  }, [user]);
+  }, [user, retryTick]);
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-narrow px-4 pt-10 pb-32 text-center">
+        <p className="font-display font-extrabold text-[24px] text-ink">{error}</p>
+        <p className="text-muted text-sm mt-2">Check your internet connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => setRetryTick((n) => n + 1)}
+          className="mt-5 rounded-full bg-primary text-white font-extrabold text-sm px-7 min-h-[48px] hover:bg-deep"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   if (orders === undefined) return <Spinner label="Loading your orders…" />;
 
@@ -103,6 +131,8 @@ export default function Orders() {
             const thumb = firstItem
               ? resolveItemImage(firstItem, categoryById.get(firstItem.categoryId))
               : '/images/placeholder.jpg';
+            const isUnpaid = order.status === 'awaiting_payment';
+            const isVerifying = order.status === 'payment_submitted';
             return (
               <li key={order.orderId} className="bg-white rounded-[28px] shadow-card p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -126,11 +156,46 @@ export default function Orders() {
                   </p>
                 </div>
 
-                <div className="flex gap-3 mt-4">
+                {/* Status notes — never a success tick before the admin confirms */}
+                {isUnpaid && (
+                  <p className="text-[15px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 mt-3">
+                    Not paid yet. Pay now to send it to the kitchen, or cancel it.
+                  </p>
+                )}
+                {isVerifying && (
+                  <p className="text-[15px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 mt-3">
+                    Waiting for the restaurant to verify your payment.
+                  </p>
+                )}
+
+                {isUnpaid && (
+                  <div className="flex gap-3 mt-4">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/pay/${order.orderId}`)}
+                      className="flex-1 rounded-[18px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide h-[52px] hover:bg-deep transition-colors"
+                    >
+                      Pay Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCancelTarget(order)}
+                      className="w-[124px] rounded-[18px] bg-white border border-red-300 text-red-600 font-extrabold text-sm uppercase tracking-wide h-[52px] hover:bg-red-50 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex gap-3 mt-3">
                   <button
                     type="button"
                     onClick={() => navigate(`/orders/${order.orderId}`)}
-                    className="flex-1 rounded-[18px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide h-[52px] hover:bg-deep transition-colors"
+                    className={`flex-1 rounded-[18px] font-extrabold text-sm uppercase tracking-wide h-[52px] transition-colors ${
+                      isUnpaid
+                        ? 'bg-white border border-hairline text-ink hover:bg-mint'
+                        : 'bg-primary text-white hover:bg-deep'
+                    }`}
                   >
                     View Order
                   </button>

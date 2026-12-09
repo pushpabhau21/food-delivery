@@ -8,7 +8,8 @@ import { useAuth } from '../../auth/AuthProvider.jsx';
 import Modal from '../../components/Modal.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { Spinner } from '../../components/Loading.jsx';
-import { IconArrowLeft } from '../../components/icons.jsx';
+import { IconArrowLeft, IconWhatsApp } from '../../components/icons.jsx';
+import { buildWhatsAppLink } from '../../lib/whatsapp.js';
 import { rupees, timelineTime } from '../../lib/format.js';
 import { subscribeOrder, cancelMyUnpaidOrder } from '../../services/orderService.js';
 import { TIMELINE_STEPS, TIMELINE_STEPS_COD, STATUS_LABELS } from '../../config/constants.js';
@@ -21,17 +22,26 @@ export default function OrderDetail() {
   const { show } = useToast();
   const navigate = useNavigate();
   const [order, setOrder] = useState(undefined);
+  const [error, setError] = useState(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
 
   useEffect(() => {
+    setError(null);
     const unsub = subscribeOrder(
       orderId,
-      (o) => setOrder(o && (!user || o.uid === user.uid) ? o : null),
-      () => setOrder(null)
+      (o) => {
+        setError(null);
+        setOrder(o && (!user || o.uid === user.uid) ? o : null);
+      },
+      () => {
+        setError('Could not load this order.');
+        setOrder(undefined);
+      }
     );
     return unsub;
-  }, [orderId, user]);
+  }, [orderId, user, retryTick]);
     async function cancelUnpaid() {
     if (cancelBusy) return;
     setCancelBusy(true);
@@ -45,6 +55,22 @@ export default function OrderDetail() {
       setCancelBusy(false);
     }
   }
+  if (error) {
+    return (
+      <div className="mx-auto max-w-narrow px-4 pt-10 pb-32 text-center">
+        <p className="font-display font-extrabold text-[24px] text-ink">{error}</p>
+        <p className="text-muted text-sm mt-2">Check your internet connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => setRetryTick((n) => n + 1)}
+          className="mt-5 rounded-full bg-primary text-white font-extrabold text-sm px-7 min-h-[48px] hover:bg-deep"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   if (order === undefined) return <Spinner label="Loading order…" />;
   if (order === null) {
     return (
@@ -57,6 +83,8 @@ export default function OrderDetail() {
     );
   }
   const isUnpaid = order.status === 'awaiting_payment';
+  const isVerifying = order.status === 'payment_submitted';
+  const waLink = buildWhatsAppLink(settings?.contact?.whatsappNumber, `Hello, about order ${order.orderId}`);
   const isCancelled = order.status === 'cancelled' || order.status === 'rejected';
   const isCod = order.payment?.method === 'cod';
   const steps = isCod ? TIMELINE_STEPS_COD : TIMELINE_STEPS;
@@ -87,6 +115,16 @@ export default function OrderDetail() {
               {order.status === 'rejected' ? 'Payment not received' : 'Order cancelled'}
             </p>
             {order.rejectReason && <p className="text-red-600 text-sm mt-1">{order.rejectReason}</p>}
+            {order.status === 'rejected' && (
+              <a
+                href={waLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-2 rounded-[14px] bg-primary text-white font-extrabold text-xs uppercase tracking-wide px-4 h-[44px] hover:bg-deep"
+              >
+                <IconWhatsApp className="w-4 h-4" /> Contact us
+              </a>
+            )}
           </div>
         ) : (
           /* Timeline */
@@ -95,19 +133,28 @@ export default function OrderDetail() {
               const entry = history.find((h) => h.status === step.status);
               // Completed or current step = index <= currentIndex
               const done = i <= currentIndex;
+              // Payment not verified yet → amber, never green.
+              const pendingStep = done && i === currentIndex && (isUnpaid || isVerifying);
+              const pastStep = done && i < currentIndex;
               const isLast = i === steps.length - 1;
               const time = done && entry ? entry.at : null;
               return (
                 <li key={step.status} className="relative flex gap-4 pb-6 last:pb-0">
                   {!isLast && (
                     <span
-                      className={`absolute left-[15px] top-8 bottom-0 w-0.5 ${i < currentIndex ? 'bg-primary' : 'bg-hairline'}`}
+                      className={`absolute left-[15px] top-8 bottom-0 w-0.5 ${
+                      i < currentIndex ? 'bg-primary' : 'bg-hairline'
+                    }`}
                       aria-hidden="true"
                     />
                   )}
                   <span
-                    className={`relative z-10 w-8 h-8 rounded-full grid place-items-center shrink-0 ${
-                      done ? 'bg-primary' : 'bg-hairline'
+                    className={`relative z-10 w-8 h-8 rounded-full grid place-items-center shrink-0 ring-4 ${
+                      pendingStep
+                        ? 'bg-amber-500 ring-amber-100'
+                        : pastStep || (done && !pendingStep)
+                          ? 'bg-primary ring-transparent'
+                          : 'bg-hairline ring-transparent'
                     }`}
                     aria-hidden="true"
                   >
@@ -120,11 +167,13 @@ export default function OrderDetail() {
                   <div className="-mt-0.5 min-w-0">
                     <p
                       className={`text-[20px] leading-snug ${
-                        i === currentIndex
-                          ? 'font-semibold text-primary'
-                          : done
-                            ? 'font-semibold text-ink'
-                            : 'font-medium text-ink'
+                        pendingStep
+                          ? 'font-extrabold text-amber-700'
+                          : i === currentIndex
+                            ? 'font-semibold text-primary'
+                            : done
+                              ? 'font-semibold text-ink'
+                              : 'font-medium text-ink'
                       }`}
                     >
                       {STATUS_LABELS[step.status] || step.status}

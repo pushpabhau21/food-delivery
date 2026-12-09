@@ -8,10 +8,12 @@ export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null); // { message, tone }
   const timerRef = useRef(null);
 
-  const show = useCallback((message, tone = 'info') => {
+  // `detail` is an optional small grey line under the message so a failure
+  // never hides its cause (e.g. "Error code: permission-denied · step: checkout").
+  const show = useCallback((message, tone = 'info', detail = null) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
-    setToast({ message, tone, id: Date.now() });
-    timerRef.current = window.setTimeout(() => setToast(null), 3200);
+    setToast({ message, tone, detail, id: Date.now() });
+    timerRef.current = window.setTimeout(() => setToast(null), detail ? 6500 : 3200);
   }, []);
 
   const value = useMemo(() => ({ show }), [show]);
@@ -30,6 +32,9 @@ export function ToastProvider({ children }) {
             }`}
           >
             {toast.message}
+            {toast.detail && (
+              <span className="block text-[11px] font-medium text-white/80 mt-1 break-words">{toast.detail}</span>
+            )}
           </div>
         )}
       </div>

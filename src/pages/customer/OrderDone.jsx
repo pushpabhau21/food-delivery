@@ -1,6 +1,17 @@
-// Order done (`/order/:orderId/done`) — section 4.6.
-// Congratulates the customer, shows the dashed order card, TRACK ORDER /
-// SEND ORDER ON WHATSAPP / BACK TO HOME, and the optional UTR field.
+// Order done (`/order/:orderId/done`) — section 4.6, reworked for the live site.
+//
+// The screen NEVER congratulates before the restaurant has checked the money.
+// It subscribes to the order and switches by itself:
+//
+//   awaiting_payment   → "WAITING FOR YOUR PAYMENT" (+ Pay now)
+//   payment_submitted  → amber clock, "WAITING FOR PAYMENT VERIFICATION"
+//   confirmed …        → green tick, "ORDER CONFIRMED" + ETA
+//   rejected           → red, "PAYMENT NOT RECEIVED" + the admin's reason
+//   placed (COD)       → "ORDER PLACED" — waiting for confirmation
+//   cancelled          → "ORDER CANCELLED"
+//
+// The 12-digit UTR field is gone for customers; it only appears when the owner
+// switches settings/store.payments.askForUtr on (it is optional even then).
 
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -10,9 +21,12 @@ import { rupees } from '../../lib/format.js';
 import { buildWhatsAppLink, buildOrderMessage } from '../../lib/whatsapp.js';
 import { subscribeOrder, submitUtr } from '../../services/orderService.js';
 import { validateUtr } from '../../lib/validators.js';
+import { orderDoneScreen } from '../../lib/orderScreens.js';
 import { Spinner } from '../../components/Loading.jsx';
-import { IconCopy, IconWhatsApp, IconCheck } from '../../components/icons.jsx';
+import { IconCopy, IconWhatsApp, IconCheck, IconClock } from '../../components/icons.jsx';
 import { useToast } from '../../components/Toast.jsx';
+
+const ACTIVE_STATUSES = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
 
 export default function OrderDone() {
   const { orderId } = useParams();
@@ -22,6 +36,7 @@ export default function OrderDone() {
   const navigate = useNavigate();
 
   const [order, setOrder] = useState(undefined);
+  const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [utr, setUtr] = useState('');
   const [utrSaved, setUtrSaved] = useState(false);
@@ -34,26 +49,66 @@ export default function OrderDone() {
       (o) => {
         if (!o || (user && o.uid !== user.uid)) {
           setOrder(null);
-          navigate('/', { replace: true });
           return;
         }
+        setError(null);
         setOrder(o);
         if (o.payment?.utr) setUtrSaved(true);
       },
       () => {
-        setOrder(null);
-        navigate('/', { replace: true });
+        // Keep the page alive with an explanation instead of going blank.
+        setError('Could not load your order.');
       }
     );
     return unsub;
-  }, [orderId, user, navigate]);
+  }, [orderId, user]);
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-narrow px-4 pt-10 pb-32 text-center">
+        <p className="font-display font-extrabold text-[24px] text-ink">{error}</p>
+        <p className="text-muted text-sm mt-2">Check your internet connection, then reload this page.</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-5 rounded-full bg-primary text-white font-extrabold text-sm px-7 min-h-[48px] hover:bg-deep"
+        >
+          Reload page
+        </button>
+      </div>
+    );
+  }
 
   if (order === undefined) return <Spinner label="Loading your order…" />;
-  if (order === null) return null;
 
+  if (order === null) {
+    return (
+      <div className="mx-auto max-w-narrow px-4 pt-10 pb-32 text-center">
+        <p className="font-display font-extrabold text-[24px] text-ink">Order not found.</p>
+        <Link to="/orders" className="text-primary font-extrabold mt-3 inline-block">
+          ← My orders
+        </Link>
+      </div>
+    );
+  }
+
+  const status = order.status;
   const isCod = order.payment?.method === 'cod';
   const askUtr = Boolean(settings?.payments?.askForUtr) && !isCod && !order.payment?.utr;
   const waLink = buildWhatsAppLink(settings?.contact?.whatsappNumber, buildOrderMessage(order));
+  const eta = settings?.eta || '30–40 mins';
+
+  // The whole screen (icon, overline, heading, text) is derived from the status
+  // by a pure, unit-tested helper (src/lib/orderScreens.js).
+  const copy = orderDoneScreen(status, { eta, rejectReason: order.rejectReason });
+  const screen = { ...copy, icon: copy.icon === 'check' ? <IconCheck className="w-14 h-14" /> : <IconClock className="w-14 h-14" /> };
+
+  const TONES = {
+    green: { bubble: 'bg-mint text-primary', overline: 'text-primary' },
+    amber: { bubble: 'bg-amber-100 text-amber-700', overline: 'text-amber-700' },
+    red: { bubble: 'bg-red-100 text-red-700', overline: 'text-red-700' },
+  };
+  const tone = TONES[screen.tone];
 
   async function copyId() {
     try {
@@ -76,9 +131,9 @@ export default function OrderDone() {
     try {
       await submitUtr(order.orderId, utr.trim());
       setUtrSaved(true);
-      show('UTR submitted.', 'success');
+      show('Reference saved.', 'success');
     } catch (e) {
-      setUtrError(e?.message || 'Could not save UTR. Please try again.');
+      setUtrError(e?.message || 'Could not save the reference. Please try again.');
     } finally {
       setUtrBusy(false);
     }
@@ -86,22 +141,21 @@ export default function OrderDone() {
 
   return (
     <div className="mx-auto max-w-narrow px-4 pt-8 pb-32 text-center">
-      {/* Celebration */}
-      <div className="w-[120px] h-[120px] rounded-full bg-mint text-primary grid place-items-center mx-auto">
-        <IconCheck className="w-14 h-14" />
+      {/* Status icon — a clock while we wait, a tick only after the admin confirms */}
+      <div className={`w-[120px] h-[120px] rounded-full grid place-items-center mx-auto ${tone.bubble}`}>
+        {screen.icon}
       </div>
-      <p className="text-primary font-bold tracking-[0.25em] text-[15px] uppercase mt-6">Congratulations!</p>
-      <h1 className="font-display font-extrabold text-[42px] leading-tight text-deep mt-2">
-        {isCod ? 'ORDER DONE' : 'PAYMENT SUBMITTED'}
+      <p className={`font-bold tracking-[0.25em] text-[13px] uppercase mt-6 ${tone.overline}`}>{screen.overline}</p>
+      <h1 className="font-display font-extrabold text-[34px] sm:text-[40px] leading-[1.1] text-deep mt-2">
+        {screen.heading}
       </h1>
-      <p className="text-muted text-[18px] mt-3 max-w-md mx-auto">
-        {isCod
-          ? 'Your order has been placed. The restaurant will confirm it shortly.'
-          : 'We will confirm your order as soon as we verify your payment.'}
-      </p>
+      <p className="text-muted text-[18px] mt-3 max-w-md mx-auto">{screen.text}</p>
 
       {/* Dashed order card */}
-      <section className="border-2 border-dashed border-[#7CB99A] bg-white rounded-[32px] p-[26px] mt-7 text-left shadow-card" aria-label="Order details">
+      <section
+        className="border-2 border-dashed border-[#7CB99A] bg-white rounded-[32px] p-[26px] mt-7 text-left shadow-card"
+        aria-label="Order details"
+      >
         <p className="text-[11px] font-extrabold tracking-[0.2em] text-muted uppercase">Order ID</p>
         <div className="flex items-center gap-3 mt-1">
           <h2 className="font-display font-extrabold text-[28px] sm:text-[32px] text-ink break-all">{order.orderId}</h2>
@@ -125,18 +179,20 @@ export default function OrderDone() {
               .filter(Boolean)
               .join(', ')}
           </p>
-          <p className="text-muted">
-            UTR: {order.payment?.utr ? order.payment.utr : 'UPI Intent'}
-          </p>
-          <p className="text-muted">ETA: {settings?.eta || '30–40 mins'}</p>
+          {!isCod && (
+            <p className="text-muted">
+              Reference: {order.payment?.utr ? order.payment.utr : 'not provided'}
+            </p>
+          )}
+          <p className="text-muted">ETA: {eta}</p>
           <p className="font-display font-extrabold text-xl text-ink pt-1">Total: {rupees(order.pricing.total)}</p>
         </div>
 
-        {/* Optional UTR (only when enabled and not yet submitted) */}
+        {/* Optional reference field — ONLY when the owner turned askForUtr on */}
         {askUtr && (
           <div className="border-t border-hairline mt-4 pt-4">
             <label htmlFor="utr-input" className="block text-xs font-bold text-muted mb-1.5">
-              UPI reference / UTR (optional)
+              UPI reference number (optional)
             </label>
             <div className="flex gap-2">
               <input
@@ -157,7 +213,7 @@ export default function OrderDone() {
                 disabled={utrBusy || !utr.trim()}
                 className="rounded-2xl bg-primary text-white font-extrabold text-sm px-5 min-h-[46px] disabled:opacity-50"
               >
-                {utrBusy ? '…' : 'Submit'}
+                {utrBusy ? '…' : 'Save'}
               </button>
             </div>
             {utrError && (
@@ -165,35 +221,54 @@ export default function OrderDone() {
                 {utrError}
               </p>
             )}
+            {utrSaved && <p className="text-primary text-xs font-bold mt-2">Reference saved.</p>}
           </div>
-        )}
-        {utrSaved && !askUtr && order.payment?.utr && (
-          <p className="text-primary text-xs font-bold mt-3">UTR: {order.payment.utr}</p>
         )}
       </section>
 
       {/* Actions */}
-      <div className="mt-7 grid gap-3 sm:grid-cols-3 max-w-narrow mx-auto">
-        <button
-          type="button"
-          onClick={() => navigate(`/orders/${order.orderId}`)}
-          className="w-full rounded-[16px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide h-14 hover:bg-deep transition-colors"
-        >
-          Track Order
-        </button>
-        <a
-          href={waLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full rounded-[16px] border-[1.5px] border-primary text-primary font-extrabold text-sm uppercase tracking-wide h-14 px-4 inline-flex items-center justify-center gap-2 hover:bg-mint transition-colors"
-        >
-          <IconWhatsApp className="w-5 h-5" /> Send order on WhatsApp
-        </a>
+      <div className="mt-7 grid gap-3 sm:grid-cols-2">
+        {status === 'awaiting_payment' ? (
+          <button
+            type="button"
+            onClick={() => navigate(`/pay/${order.orderId}`)}
+            className="w-full rounded-[16px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide h-14 hover:bg-deep transition-colors"
+          >
+            Pay now
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate(`/orders/${order.orderId}`)}
+            className="w-full rounded-[16px] bg-primary text-white font-extrabold text-sm uppercase tracking-wide h-14 hover:bg-deep transition-colors"
+          >
+            Track Order
+          </button>
+        )}
+        {status === 'rejected' ? (
+          <a
+            href={waLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full rounded-[16px] border-[1.5px] border-primary text-primary font-extrabold text-sm uppercase tracking-wide h-14 px-4 inline-flex items-center justify-center gap-2 hover:bg-mint transition-colors"
+          >
+            <IconWhatsApp className="w-5 h-5" /> Contact us
+          </a>
+        ) : (
+          <a
+            href={waLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full rounded-[16px] border-[1.5px] border-primary text-primary font-extrabold text-sm uppercase tracking-wide h-14 px-4 inline-flex items-center justify-center gap-2 hover:bg-mint transition-colors"
+          >
+            <IconWhatsApp className="w-5 h-5" /> Send order on WhatsApp
+          </a>
+        )}
         <Link
           to="/"
-          className="w-full rounded-[16px] bg-white border border-hairline text-ink font-extrabold text-sm uppercase tracking-wide h-14 px-6 inline-flex items-center justify-center hover:bg-mint transition-colors"
+          className="w-full sm:col-span-2 rounded-[16px] bg-white border border-hairline text-ink font-extrabold text-sm uppercase tracking-wide h-14 px-6 inline-flex items-center justify-center hover:bg-mint transition-colors"
         >
-          Back to home
+          Back to Menu
         </Link>
       </div>
     </div>

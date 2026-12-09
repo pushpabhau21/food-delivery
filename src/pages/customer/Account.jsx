@@ -33,11 +33,21 @@ export default function Account() {
   const [addresses, setAddresses] = useState([]);
   const [orders, setOrders] = useState([]);
   const [deleteSent, setDeleteSent] = useState(false);
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     if (!user) return undefined;
-    const unsubA = userService.subscribeAddresses(user.uid, setAddresses, () => setAddresses([]));
-    const unsubO = subscribeMyOrders(user.uid, setOrders, () => setOrders([]));
+    setLoadError(null);
+    const unsubA = userService.subscribeAddresses(
+      user.uid,
+      setAddresses,
+      () => setLoadError('Could not load your saved addresses.')
+    );
+    const unsubO = subscribeMyOrders(
+      user.uid,
+      setOrders,
+      () => setLoadError('Could not load your orders.')
+    );
     return () => {
       unsubA();
       unsubO();
@@ -186,6 +196,15 @@ export default function Account() {
           </button>
         </label>
       </section>
+
+      {loadError && (
+        <div className="mt-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-bold p-4" role="alert">
+          {loadError}{' '}
+          <button type="button" className="underline" onClick={() => window.location.reload()}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Saved addresses */}
       <section className="bg-white rounded-[28px] shadow-card p-[22px] mt-4" aria-label="Saved addresses">

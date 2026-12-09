@@ -36,3 +36,23 @@ export function sameAddress(a, b) {
     text(a?.address) === text(b?.address)
   );
 }
+
+/**
+ * De-duplicate saved addresses for DISPLAY: the same phone + pincode + address
+ * text (see sameAddress) appears only once. The most recently used copy wins,
+ * and nothing is ever deleted from the database.
+ */
+export function dedupeAddresses(addresses) {
+  if (!Array.isArray(addresses)) return [];
+  const kept = [];
+  for (const address of [...addresses].sort((x, y) => addressTime(y) - addressTime(x))) {
+    if (!kept.some((k) => sameAddress(k, address))) kept.push(address);
+  }
+  return kept;
+}
+
+/** One-line summary used in the "Change address" picker and the summary row. */
+export function formatAddress(a) {
+  if (!a) return '';
+  return [a.address, a.landmark, a.location, a.pincode].filter(Boolean).join(', ');
+}
