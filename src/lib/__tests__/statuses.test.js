@@ -17,6 +17,15 @@ describe('awaiting_payment status (Fix 2)', () => {
     expect(STATUS_CHIPS.awaiting_payment).toBe('Awaiting Payment');
   });
 
+  // Part 1: a submitted payment is PENDING verification — never "confirmed" and
+  // never worded as if the money was received.
+  it('payment_submitted reads as pending verification everywhere', () => {
+    expect(STATUS_LABELS.payment_submitted).toBe('Payment Verification Pending');
+    expect(STATUS_CHIPS.payment_submitted).toBe('Pending Verification');
+    expect(STATUS_LABELS.rejected).toBe('Payment Not Received');
+    expect(STATUS_CHIPS.placed).toBe('Awaiting Confirmation');
+  });
+
   it('is createable (prepaid checkouts start unpaid)', () => {
     expect(CREATEABLE_STATUSES).toContain('awaiting_payment');
     expect(CREATEABLE_STATUSES).toContain('placed');
@@ -40,10 +49,11 @@ describe('awaiting_payment status (Fix 2)', () => {
     expect(ALLOWED_TRANSITIONS.cancelled).toEqual([]);
   });
 
-  it('prepaid timeline starts with "Order saved — waiting for your payment"', () => {
+  it('prepaid timeline starts with the customer payment step', () => {
     expect(TIMELINE_STEPS[0].status).toBe('awaiting_payment');
-    expect(TIMELINE_STEPS[0].description).toBe('Order saved — waiting for your payment.');
+    expect(TIMELINE_STEPS[0].description).toBe('Waiting for your payment.');
     expect(TIMELINE_STEPS[1].status).toBe('payment_submitted');
+    expect(TIMELINE_STEPS[1].description).toBe('We are checking your payment.');
   });
 
   it('COD timeline is unchanged (starts with placed)', () => {

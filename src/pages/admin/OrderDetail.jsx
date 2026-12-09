@@ -154,6 +154,11 @@ export default function OrderDetail() {
     }
   }
 
+  // When the customer pressed “I have paid” (first payment_submitted entry) —
+  // the most useful clue when no UTR was provided.
+  const paymentSubmittedAt =
+    (order.statusHistory || []).find((h) => h.status === 'payment_submitted')?.at || null;
+
   // Action buttons per current status.
   const actions = [];
   if (order.status === 'awaiting_payment') {
@@ -270,7 +275,30 @@ export default function OrderDetail() {
                 </div>
               </>
             ) : (
-              <p className="font-bold text-muted text-sm">UTR: not provided</p>
+              <div>
+                <p className="font-extrabold text-deep text-xs uppercase tracking-wide">Reference</p>
+                <p className="font-bold text-ink text-sm mt-1">
+                  Not provided — check the amount and time in your UPI/bank app.
+                </p>
+                <dl className="mt-3 space-y-1.5 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted font-semibold">Amount to match</dt>
+                    <dd className="font-extrabold text-ink">{rupees(order.pricing?.total || 0)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted font-semibold">Customer</dt>
+                    <dd className="font-bold text-ink text-right">
+                      {order.customer?.name} · {order.customer?.phone}
+                    </dd>
+                  </div>
+                  {paymentSubmittedAt && (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted font-semibold">Customer pressed “I have paid”</dt>
+                      <dd className="font-bold text-ink text-right">{dateTime(paymentSubmittedAt)}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
             )}
           </div>
         </section>

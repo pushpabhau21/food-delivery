@@ -99,6 +99,21 @@ export function validateHttpsUrlRequired(raw) {
   return validateHttpsUrl(raw) || 'Enter a URL starting with https://';
 }
 
+// Admin-entered image sources may be EITHER an https:// link (hosted photo)
+// OR a site-relative path to a bundled photo in public/images/
+// (e.g. /images/menu/cheese-pizza.webp). Empty means "use the placeholder".
+export function validateImageSource(raw) {
+  const v = String(raw || '').trim();
+  if (v === '') return null; // empty = default placeholder
+  if (v.startsWith('/images/')) {
+    if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(v)) {
+      return 'Image path must end in .jpg, .jpeg, .png, .webp, .avif or .svg';
+    }
+    return null;
+  }
+  return validateHttpsUrl(v) || 'Enter an https:// link or a path starting with /images/';
+}
+
 // Integer within [min, max] (prices, fees, percentages…).
 export function validateIntRange(raw, min, max, label = 'Value') {
   const s = String(raw ?? '').trim();

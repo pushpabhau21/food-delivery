@@ -29,3 +29,6 @@ ui-debug.log
 
 # Local test artifacts
 e2e-*.png
+
+# Original photos for tools/optimize-images.mjs (optimised files are committed)
+tools/image-sources/

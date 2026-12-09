@@ -48,6 +48,14 @@ export async function addAddress(uid, address) {
   return ref.id;
 }
 
+/**
+ * Touch an existing saved address instead of creating a duplicate for every
+ * order. `lastUsedAt` is the only field updated (allowed by the existing rules).
+ */
+export async function markAddressUsed(uid, addressId) {
+  await updateDoc(doc(db, 'users', uid, 'addresses', addressId), { lastUsedAt: serverTimestamp() });
+}
+
 export async function deleteAddress(uid, addressId) {
   await deleteDoc(doc(db, 'users', uid, 'addresses', addressId));
 }

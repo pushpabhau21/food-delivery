@@ -6,6 +6,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { AdminProvider, useAdmin } from '../../admin/AdminGuard.jsx';
 import Logo from '../../components/Logo.jsx';
+import ErrorBoundary from '../../components/ErrorBoundary.jsx';
 import { Spinner } from '../../components/Loading.jsx';
 import {
   IconHome,
@@ -223,7 +224,9 @@ function AdminShell() {
 
       {/* Main */}
       <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-16">
-        <Outlet />
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );

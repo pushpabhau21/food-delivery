@@ -2,6 +2,7 @@
 // Falls back to a drawn badge until the owner drops the real logo.png in.
 
 import { useState } from 'react';
+import { BRAND_IMAGES } from '../data/defaultImages.js';
 
 export default function Logo({ size = 40, className = '', alt = 'Daily Healthy Kitchen logo' }) {
   const [failed, setFailed] = useState(false);
@@ -22,10 +23,11 @@ export default function Logo({ size = 40, className = '', alt = 'Daily Healthy K
 
   return (
     <img
-      src="/images/logo.png"
+      src={BRAND_IMAGES.logo}
       alt={alt}
       width={size}
       height={size}
+      decoding="async"
       onError={() => setFailed(true)}
       className={`rounded-full object-cover shrink-0 ${className}`}
       style={{ width: size, height: size }}

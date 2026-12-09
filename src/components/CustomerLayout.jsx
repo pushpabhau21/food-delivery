@@ -4,6 +4,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import Header from './Header.jsx';
 import BottomNav from './BottomNav.jsx';
 import StickyCartBar from './StickyCartBar.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 
 export default function CustomerLayout() {
   const navigate = useNavigate();
@@ -23,7 +24,10 @@ export default function CustomerLayout() {
     <div className="min-h-screen bg-cream flex flex-col">
       <Header onSearchClick={focusSearch} />
       <main className="flex-1 w-full">
-        <Outlet />
+        {/* A crash in one page shows the card below; header + nav keep working. */}
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <StickyCartBar />
       <BottomNav />

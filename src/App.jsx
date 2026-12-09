@@ -11,6 +11,7 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider.jsx';
 import { needsLogin, postLoginPath } from './lib/authHelpers.js';
 import CustomerLayout from './components/CustomerLayout.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { Spinner } from './components/Loading.jsx';
 import { isFirebaseConfigured } from './firebase.js';
 
@@ -66,7 +67,8 @@ export default function App() {
   return (
     <>
       <ConfigNotice />
-      <Routes>
+      <ErrorBoundary>
+        <Routes>
         {/* Admin area: own layout, lazy chunk */}
         <Route
           path="/admin/*"
@@ -109,7 +111,8 @@ export default function App() {
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </ErrorBoundary>
     </>
   );
 }

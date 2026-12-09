@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useSettings } from '../../context/SettingsContext.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { saveSettings } from '../../services/settingsService.js';
-import { validateHttpsUrl, validateIntRange, validatePhone, normalizePhone } from '../../lib/validators.js';
+import { validateHttpsUrl, validateImageSource, validateIntRange, validatePhone, normalizePhone } from '../../lib/validators.js';
 import { isOpenNow } from '../../lib/hours.js';
 import { logAdminAction } from '../../services/adminService.js';
 import { useAdmin } from '../../admin/AdminGuard.jsx';
@@ -560,19 +560,27 @@ function Field({ label, value, onChange, error, type = 'text', textarea = false 
 }
 
 function SlideRow({ slide, onChange, showSubtitle = false }) {
-  const urlErr = slide.image ? validateHttpsUrl(slide.image) : null;
+  const urlErr = slide.image ? validateImageSource(slide.image) : null;
   return (
     <>
       <div className="flex flex-wrap gap-3">
         <input
           value={slide.image}
           onChange={(e) => onChange({ image: e.target.value })}
-          placeholder="https://image-url"
+          placeholder="https://image-url or /images/… path"
           aria-label="Slide image URL"
           className={`min-h-[42px] rounded-xl border bg-cream px-3 text-sm flex-1 min-w-[240px] ${urlErr ? 'border-red-400' : 'border-hairline'}`}
         />
         {slide.image && !urlErr && (
-          <img src={slide.image} alt="" className="w-16 h-16 rounded-xl object-cover border border-hairline" />
+          <img
+            src={slide.image}
+            alt=""
+            width={64}
+            height={64}
+            loading="lazy"
+            decoding="async"
+            className="w-16 h-16 rounded-xl object-cover border border-hairline"
+          />
         )}
       </div>
       <div className="flex flex-wrap gap-3">

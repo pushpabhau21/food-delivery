@@ -51,10 +51,12 @@ export default function HeroSlider({ onOrderNow }) {
         <img
           key={s.id || i}
           src={s.image}
-          alt=""
+          alt={i === index ? s.heading || 'Daily Healthy Kitchen' : ''}
           width={1240}
           height={560}
           loading={i === 0 ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchpriority={i === 0 ? 'high' : undefined}
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
             i === index ? 'opacity-100' : 'opacity-0'
           }`}

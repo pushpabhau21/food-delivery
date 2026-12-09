@@ -4,7 +4,7 @@
 // Order status → customer-facing timeline label (section 6.6).
 export const STATUS_LABELS = {
   awaiting_payment: 'Awaiting Payment',
-  payment_submitted: 'Payment Submitted',
+  payment_submitted: 'Payment Verification Pending',
   placed: 'Order Placed',
   confirmed: 'Order Confirmed',
   preparing: 'Preparing',
@@ -29,8 +29,8 @@ export const STATUS_CHIPS = {
 
 // Timeline steps shown on the order-detail page, in order.
 export const TIMELINE_STEPS = [
-  { status: 'awaiting_payment', description: 'Order saved — waiting for your payment.' },
-  { status: 'payment_submitted', description: 'We are processing your order.' },
+  { status: 'awaiting_payment', description: 'Waiting for your payment.' },
+  { status: 'payment_submitted', description: 'We are checking your payment.' },
   { status: 'confirmed', description: 'Your order is confirmed.' },
   { status: 'preparing', description: 'The kitchen is preparing your food.' },
   { status: 'out_for_delivery', description: 'Your order is on the way.' },

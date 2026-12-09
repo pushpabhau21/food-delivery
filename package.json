@@ -9,7 +9,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "images:optimize": "node tools/optimize-images.mjs",
+    "lint": "eslint --no-eslintrc --plugin react,react-hooks --env browser,es2022 --parser-options=ecmaVersion:2022,sourceType:module,ecmaFeatures:{jsx:true} --rule '{\"no-undef\":\"error\",\"react/jsx-no-undef\":\"error\"}' --ext .js,.jsx src"
   },
   "dependencies": {
     "firebase": "^10.14.1",
@@ -21,8 +23,12 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "eslint": "^8.57.1",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^4.6.2",
     "playwright": "^1.65.2",
     "postcss": "^8.4.49",
+    "sharp": "^0.35.6",
     "tailwindcss": "^3.4.15",
     "vite": "^5.4.11",
     "vitest": "^2.1.8"
