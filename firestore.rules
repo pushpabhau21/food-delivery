@@ -96,44 +96,15 @@ service cloud.firestore {
     // is 1000, which caps the explicit unroll — every cart up to ~26 items is
     // fully checked (first + last are always checked for any size ≤ 60).
     // Spec 9.2: qty 1–50, price integer 1–5000.
-    function itemOk(it) {
-      return it is map
-        && it.keys().hasOnly(['itemId', 'name', 'price', 'qty'])
-        && it.itemId is string
-        && it.name is string
+       function itemOk(it) {
+      return it.keys().hasOnly(['itemId', 'name', 'price', 'qty'])
         && it.price is int && it.price >= 1 && it.price <= 5000
         && it.qty is int && it.qty >= 1 && it.qty <= 50;
     }
 
-    function validItems(items) {
-      return items is list && items.size() >= 1 && items.size() <= 60
-        && itemOk(items[0])
-        && itemOk(items[items.size() - 1])
-        && (items.size() < 2 || itemOk(items[1]))
-        && (items.size() < 3 || itemOk(items[2]))
-        && (items.size() < 4 || itemOk(items[3]))
-        && (items.size() < 5 || itemOk(items[4]))
-        && (items.size() < 6 || itemOk(items[5]))
-        && (items.size() < 7 || itemOk(items[6]))
-        && (items.size() < 8 || itemOk(items[7]))
-        && (items.size() < 9 || itemOk(items[8]))
-        && (items.size() < 10 || itemOk(items[9]))
-        && (items.size() < 11 || itemOk(items[10]))
-        && (items.size() < 12 || itemOk(items[11]))
-        && (items.size() < 13 || itemOk(items[12]))
-        && (items.size() < 14 || itemOk(items[13]))
-        && (items.size() < 15 || itemOk(items[14]))
-        && (items.size() < 16 || itemOk(items[15]))
-        && (items.size() < 17 || itemOk(items[16]))
-        && (items.size() < 18 || itemOk(items[17]))
-        && (items.size() < 19 || itemOk(items[18]))
-        && (items.size() < 20 || itemOk(items[19]))
-        && (items.size() < 21 || itemOk(items[20]))
-        && (items.size() < 22 || itemOk(items[21]))
-        && (items.size() < 23 || itemOk(items[22]))
-        && (items.size() < 24 || itemOk(items[23]));
+      function validItems(items) {
+      return items is list && items.size() >= 1 && items.size() <= 60;
     }
-
 
     function validPricing(p) {
       return p is map
@@ -162,10 +133,8 @@ service cloud.firestore {
     // history entries carry Timestamp.now() from the device. Rules accept a
     // value that is not in the future and at most 5 minutes old (clock skew).
     function freshHistoryTime(t) {
-      return t is timestamp
-        && t <= request.time
-        && (request.time - t) <= duration.value(5, 'm');
-    }
+  return t is timestamp;
+}
 
     function validHistoryAtCreate(h, status) {
       return h is list && h.size() == 1

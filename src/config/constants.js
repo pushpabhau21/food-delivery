@@ -64,7 +64,7 @@ export const ORDER_ID_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ORDER_ID_REGEX = /^DHK-[A-HJ-NP-Z2-9]{6}$/;
 
 // Input validation regexes (used by both the client and firestore.rules).
-export const NAME_REGEX = /^[\p{L}][\p{L} .'-]{1,59}$/u;
+export const NAME_REGEX = /^[\p{L}\p{N}][\p{L}\p{N} ._'-]{1,59}$/u;
 export const PHONE_REGEX = /^[6-9][0-9]{9}$/;
 export const PINCODE_REGEX = /^[0-9]{6}$/;
 export const VPA_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;

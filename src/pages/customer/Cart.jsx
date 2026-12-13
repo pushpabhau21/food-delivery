@@ -352,7 +352,6 @@ export default function Cart() {
         adminNote: null,
         rejectReason: null,
       };
-
       let orderId;
       try {
         orderId = await orderService.createOrder({ uid: user.uid, order });
@@ -398,6 +397,7 @@ export default function Cart() {
       if (paymentMode === 'cod') navigate(`/order/${orderId}/done`, { replace: true });
       else navigate(`/pay/${orderId}`, { replace: true });
     } catch (err) {
+           
       console.error(err);
       const offline = err?.code === 'unavailable' || err?.code === 'network-request-failed' || !navigator.onLine;
       const friendly = offline
@@ -619,7 +619,7 @@ export default function Cart() {
       <section className="bg-white rounded-[28px] shadow-card mt-5 p-5" aria-label="Customer details">
         <h2 className="font-display font-extrabold text-[26px] text-ink mb-4">Customer details</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field id="c-name" label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} error={touched ? errors.name : null} autoComplete="name" />
+          <Field id="c-name" label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} error={touched || form.name ? errors.name : null} autoComplete="name" />
           <Field id="c-phone" label="Phone Number" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v.replace(/\D/g, '').slice(0, 10) })} error={touched ? errors.phone : null} autoComplete="tel" />
           <Field id="c-location" label="Location" value={form.location} onChange={(v) => setForm({ ...form, location: v })} />
           <Field

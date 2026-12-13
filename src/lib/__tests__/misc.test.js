@@ -80,7 +80,7 @@ describe('validators', () => {
     expect(validateName('Asha')).toBeNull();
     expect(validateName('  Asha  ')).toBeNull();
     expect(validateName("O'Brien-D.")).toBeNull();
-    expect(validateName('123')).not.toBeNull();
+    expect(validateName('Rahul 2')).toBeNull();
   });
   it('phone', () => {
     expect(validatePhone('9876543210')).toBeNull();
