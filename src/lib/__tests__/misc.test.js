@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildUpiLink, isUpiConfigured, UpiNotConfiguredError } from '../upi.js';
 import { buildWhatsAppLink, buildOrderMessage, buildStatusMessage, normalizeWhatsAppNumber } from '../whatsapp.js';
-import { validateName, validatePhone, validatePincode, validateVpa, validateCouponCode, validateHttpsUrl, validatePaymentUtr } from '../validators.js';
+import { validateName, validatePhone, validateAltPhone, validatePincode, validateVpa, validateCouponCode, validateHttpsUrl, validatePaymentUtr } from '../validators.js';
 import { escapeCsvCell, toCsv } from '../csv.js';
 import { generateOrderId, isValidOrderId } from '../orderId.js';
 import { rupees, dateTime, timelineTime } from '../format.js';
@@ -87,6 +87,20 @@ describe('validators', () => {
     expect(validatePhone('98765 43210')).toBeNull();
     expect(validatePhone('1234567890')).not.toBeNull();
     expect(validatePhone('987654321')).not.toBeNull();
+  });
+  it('alt phone (optional)', () => {
+    // empty is valid and never blocks the form
+    expect(validateAltPhone('', '9876543210')).toBeNull();
+    expect(validateAltPhone(undefined, '9876543210')).toBeNull();
+    expect(validateAltPhone(null, '9876543210')).toBeNull();
+    // a filled value follows the same rule as validatePhone
+    expect(validateAltPhone('9123456789', '9876543210')).toBeNull();
+    expect(validateAltPhone('9123 456789', '9876543210')).toBeNull();
+    expect(validateAltPhone('1234567890', '9876543210')).not.toBeNull();
+    expect(validateAltPhone('912345', '9876543210')).not.toBeNull();
+    // same as the main phone → its own clear error
+    expect(validateAltPhone('9876543210', '9876543210')).toBe('Alternate number must be different from your phone number.');
+    expect(validateAltPhone('98765 43210', '9876543210')).toBe('Alternate number must be different from your phone number.');
   });
   it('pincode', () => {
     expect(validatePincode('423105')).toBeNull();

@@ -13,6 +13,7 @@ import { rupees } from '../../lib/format.js';
 import { validateName, validatePhone, normalizePhone } from '../../lib/validators.js';
 import { hoursLabel } from '../../lib/hours.js';
 import { buildWhatsAppLink } from '../../lib/whatsapp.js';
+import { pickDefaultAddress } from '../../lib/addresses.js';
 import * as userService from '../../services/userService.js';
 import { subscribeMyOrders } from '../../services/orderService.js';
 import { useEffect } from 'react';
@@ -62,6 +63,9 @@ export default function Account() {
     }
     return { count: orders.length, spent };
   }, [orders]);
+
+  // Only ONE saved address is shown: the one used last.
+  const savedAddress = useMemo(() => pickDefaultAddress(addresses), [addresses]);
 
   const name = profile?.name || 'Guest';
   const jainOn = Boolean(profile?.preferences?.jain);
@@ -206,32 +210,29 @@ export default function Account() {
         </div>
       )}
 
-      {/* Saved addresses */}
-      <section className="bg-white rounded-[28px] shadow-card p-[22px] mt-4" aria-label="Saved addresses">
-        <h2 className="font-display font-extrabold text-lg text-ink">Saved addresses</h2>
-        {addresses.length === 0 ? (
+      {/* Saved address — the one used last (older duplicates live quietly until
+          the next order cleans them up). */}
+      <section className="bg-white rounded-[28px] shadow-card p-[22px] mt-4" aria-label="Saved address">
+        <h2 className="font-display font-extrabold text-lg text-ink">Saved address</h2>
+        {savedAddress === null ? (
           <p className="text-muted text-sm mt-3">Addresses saved during checkout appear here.</p>
         ) : (
-          <ul className="mt-3 space-y-3">
-            {addresses.map((a) => (
-              <li key={a.id} className="flex items-start justify-between gap-3 rounded-2xl border border-hairline p-3.5">
-                <div className="min-w-0 text-sm">
-                  <p className="font-bold text-ink">{a.name} · {a.phone}</p>
-                  <p className="text-muted mt-1">
-                    {[a.address, a.landmark, a.location, a.pincode].filter(Boolean).join(', ')}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeAddress(a.id)}
-                  aria-label="Delete address"
-                  className="w-10 h-10 rounded-full bg-red-50 text-red-600 grid place-items-center shrink-0 hover:bg-red-100"
-                >
-                  <IconTrash />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3 flex items-start justify-between gap-3 rounded-2xl border border-hairline p-3.5">
+            <div className="min-w-0 text-sm">
+              <p className="font-bold text-ink">{savedAddress.name} · {savedAddress.phone}</p>
+              <p className="text-muted mt-1">
+                {[savedAddress.address, savedAddress.landmark, savedAddress.location, savedAddress.pincode].filter(Boolean).join(', ')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => removeAddress(savedAddress.id)}
+              aria-label="Delete address"
+              className="w-10 h-10 rounded-full bg-red-50 text-red-600 grid place-items-center shrink-0 hover:bg-red-100"
+            >
+              <IconTrash />
+            </button>
+          </div>
         )}
       </section>
 

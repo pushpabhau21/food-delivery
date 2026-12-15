@@ -15,23 +15,30 @@ import { useToast } from '../../components/Toast.jsx';
 import StepperButton from '../../components/StepperButton.jsx';
 import FoodImage from '../../components/FoodImage.jsx';
 import { resolveItemImage } from '../../services/imageService.js';
-import { IconArrowLeft, IconPlus } from '../../components/icons.jsx';
+import { IconArrowLeft } from '../../components/icons.jsx';
 import { rupees, itemsLabel } from '../../lib/format.js';
 import { calculateTotals, isPincodeDeliverable, minOrderFor } from '../../lib/pricing.js';
-import { validateName, validatePhone, validatePincode, validateAddress, validateLandmark } from '../../lib/validators.js';
+import {
+  validateName,
+  validatePhone,
+  validateAltPhone,
+  validatePincode,
+  validateAddress,
+  validateLandmark,
+} from '../../lib/validators.js';
 import { openState, nextOpenDate, kolkataParts, formatMinutes } from '../../lib/hours.js';
 import { normalizeCouponCode, couponChipLabel } from '../../lib/coupons.js';
 import * as couponService from '../../services/couponService.js';
 import * as orderService from '../../services/orderService.js';
 import * as userService from '../../services/userService.js';
-import Modal from '../../components/Modal.jsx';
-import { pickDefaultAddress, sameAddress, dedupeAddresses, formatAddress } from '../../lib/addresses.js';
+import { pickDefaultAddress, formatAddress } from '../../lib/addresses.js';
 import { getMenu } from '../../services/menuService.js';
 import { getSettings } from '../../services/settingsService.js';
 
 const EMPTY_FORM = {
   name: '',
   phone: '',
+  altPhone: '',
   location: 'Malegaon, Maharashtra',
   pincode: '',
   address: '',
@@ -52,7 +59,6 @@ export default function Cart() {
 
   const [addresses, setAddresses] = useState([]);
   const [addressesLoaded, setAddressesLoaded] = useState(false);
-  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saveAddress, setSaveAddress] = useState(true);
   const [touched, setTouched] = useState(false);
@@ -112,6 +118,7 @@ export default function Cart() {
       ...f,
       name: f.name || def.name || profile.name || '',
       phone: f.phone || def.phone || profile.phone || '',
+      altPhone: f.altPhone || def.altPhone || '', // old addresses have none → ''
       location: def.location || f.location,
       pincode: def.pincode || '',
       address: def.address || '',
@@ -148,6 +155,7 @@ export default function Cart() {
   const errors = {
     name: validateName(form.name),
     phone: validatePhone(form.phone),
+    altPhone: validateAltPhone(form.altPhone, form.phone),
     pincode: validatePincode(form.pincode),
     address: validateAddress(form.address),
     landmark: validateLandmark(form.landmark),
@@ -230,33 +238,6 @@ export default function Cart() {
     };
   }, [itemTotal, appliedCoupon, user]);
 
-  // ---- Address helpers ----------------------------------------------------
-  // Distinct saved addresses for the picker (the database may hold duplicates
-  // from earlier orders — they are only collapsed for display, never deleted).
-  const uniqueAddresses = useMemo(() => dedupeAddresses(addresses), [addresses]);
-
-  function pickAddress(a) {
-    setForm((f) => ({
-      ...f,
-      name: a.name || f.name,
-      phone: a.phone || f.phone,
-      location: a.location || f.location,
-      pincode: a.pincode || '',
-      address: a.address || '',
-      landmark: a.landmark || '',
-    }));
-    setAutoFilled(true);
-    setAddressPickerOpen(false);
-  }
-
-  // New address: clear ONLY the address fields, keep name and phone.
-  function addNewAddress() {
-    setAutoFilled(false);
-    setAddressPickerOpen(false);
-    setForm((f) => ({ ...EMPTY_FORM, name: f.name, phone: f.phone }));
-    setTouched(false);
-  }
-
   // ---- Place order --------------------------------------------------------
   async function proceed() {
     // Part C: guests may fill the cart but must sign in (verified) to order.
@@ -319,6 +300,7 @@ export default function Cart() {
         customer: {
           name: form.name.trim(),
           phone: form.phone.replace(/\D/g, '').slice(-10),
+          altPhone: form.altPhone.replace(/\D/g, '').slice(-10), // '' never null
           location: form.location.trim(),
           pincode: form.pincode.trim(),
           address: form.address.trim(),
@@ -370,23 +352,35 @@ export default function Cart() {
         /* non-critical: the order already carries the phone */
       }
 
-      // (d) Optionally save the address for next time — never as a duplicate.
-      // Same phone + pincode + address text already saved → only refresh
-      // lastUsedAt, so the list cannot grow on every order.
+      // (d) Optionally remember the address for next time. Each customer keeps
+      // ONE saved-address document: update it in place when it exists, create
+      // it otherwise, then best-effort delete older duplicates. This must
+      // never block or fail the order (the try/catch stays).
       if (saveAddress && form.address.trim().length >= 10) {
         try {
-          const normalisedPhone = form.phone.replace(/\D/g, '').slice(-10);
           const candidate = {
             name: form.name.trim(),
-            phone: normalisedPhone,
+            phone: form.phone.replace(/\D/g, '').slice(-10),
+            altPhone: form.altPhone.replace(/\D/g, '').slice(-10), // '' never null
             location: form.location.trim(),
             pincode: form.pincode.trim(),
             address: form.address.trim(),
             landmark: form.landmark.trim(),
           };
-          const existing = addresses.find((a) => sameAddress(a, candidate));
-          if (existing) await userService.markAddressUsed(user.uid, existing.id);
+          // Keep the most recently used document; never create a second one.
+          const keeper = pickDefaultAddress(addresses);
+          if (keeper) await userService.updateAddress(user.uid, keeper.id, candidate);
           else await userService.addAddress(user.uid, candidate);
+          // Older customers may hold several copies: drop the rest, best
+          // effort — a failed delete is ignored and never shown as an error.
+          for (const a of addresses) {
+            if (!keeper || a.id === keeper.id) continue;
+            try {
+              await userService.deleteAddress(user.uid, a.id);
+            } catch {
+              /* best effort only */
+            }
+          }
         } catch {
           /* non-critical */
         }
@@ -581,32 +575,16 @@ export default function Cart() {
         )}
       </section>
 
-      {/* ---- Delivery details (saved addresses) ---- */}
+      {/* ---- Delivery details (one saved address, edited in place) ---- */}
       <section className="bg-white rounded-[28px] shadow-card mt-5 p-5" aria-label="Delivery details">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display font-extrabold text-[26px] text-ink">Delivery details</h2>
-          <button
-            type="button"
-            onClick={addNewAddress}
-            className="text-primary font-semibold text-[18px] min-h-[44px] hover:underline whitespace-nowrap"
-          >
-            + Add new address
-          </button>
-        </div>
+        <h2 className="font-display font-extrabold text-[26px] text-ink">Delivery details</h2>
 
-        {uniqueAddresses.length > 0 ? (
+        {autoFilled || addresses.length > 0 ? (
           <>
             <p className="text-primary text-sm font-bold mt-2" role="status">
               {autoFilled ? 'Delivering to your saved address.' : 'Delivering to this address.'}
             </p>
             <p className="text-muted text-xs mt-0.5 line-clamp-2">{formatAddress(form)}</p>
-            <button
-              type="button"
-              onClick={() => setAddressPickerOpen(true)}
-              className="text-primary font-extrabold text-sm underline mt-1.5 min-h-[40px] hover:text-deep"
-            >
-              Change address
-            </button>
           </>
         ) : (
           <p className="text-muted text-sm mt-2">
@@ -621,6 +599,16 @@ export default function Cart() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field id="c-name" label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} error={touched || form.name ? errors.name : null} autoComplete="name" />
           <Field id="c-phone" label="Phone Number" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v.replace(/\D/g, '').slice(0, 10) })} error={touched ? errors.phone : null} autoComplete="tel" />
+          <Field
+            id="c-alt-phone"
+            label="Alternate Mobile Number (optional)"
+            type="tel"
+            inputMode="numeric"
+            value={form.altPhone}
+            onChange={(v) => setForm({ ...form, altPhone: v.replace(/\D/g, '').slice(0, 10) })}
+            error={touched || form.altPhone ? errors.altPhone : null}
+            autoComplete="tel"
+          />
           <Field id="c-location" label="Location" value={form.location} onChange={(v) => setForm({ ...form, location: v })} />
           <Field
             id="c-pincode"
@@ -668,46 +656,9 @@ export default function Cart() {
             onChange={(e) => setSaveAddress(e.target.checked)}
             className="w-5 h-5 rounded accent-primary"
           />
-          Save this address for next time
+          Remember this address for next time
         </label>
       </section>
-
-      {/* ---- Saved-address picker (replaces the long list of cards) ---- */}
-      <Modal open={addressPickerOpen} onClose={() => setAddressPickerOpen(false)} title="Change address">
-        <p className="text-sm text-muted">
-          Choose where this order should be delivered. Duplicate saved copies are shown once.
-        </p>
-        <ul className="mt-3 space-y-2 max-h-[45vh] overflow-y-auto">
-          {uniqueAddresses.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                onClick={() => pickAddress(a)}
-                className="w-full text-left rounded-2xl border-2 border-hairline p-3.5 hover:border-primary/60 hover:bg-mint/40 transition-colors"
-              >
-                <p className="font-bold text-sm text-ink">
-                  {a.name} · {a.phone}
-                </p>
-                <p className="text-muted text-xs mt-1 line-clamp-2">{formatAddress(a)}</p>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={addNewAddress}
-          className="w-full mt-4 rounded-full bg-primary text-white font-extrabold text-sm min-h-[48px] hover:bg-deep"
-        >
-          + Add new address
-        </button>
-        <button
-          type="button"
-          onClick={() => setAddressPickerOpen(false)}
-          className="w-full mt-2 rounded-full border-2 border-hairline bg-white text-muted font-extrabold text-sm min-h-[48px]"
-        >
-          Keep this address
-        </button>
-      </Modal>
 
       {/* ---- Payment mode selector (only when BOTH modes are enabled) ---- */}
       {bothPayments && (

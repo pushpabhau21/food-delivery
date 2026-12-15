@@ -174,6 +174,9 @@ export default function OrderDone() {
           <p className="text-ink font-semibold">
             {order.customer.name} · {order.customer.phone}
           </p>
+          {order.customer.altPhone ? (
+            <p className="text-muted">Alternate: {order.customer.altPhone}</p>
+          ) : null}
           <p className="text-muted">
             {[order.customer.address, order.customer.landmark, order.customer.location, order.customer.pincode]
               .filter(Boolean)
