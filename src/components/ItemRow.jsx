@@ -21,12 +21,12 @@ export default function ItemRow({ item, index }) {
   }
 
   return (
-    <li className="flex items-center gap-3 px-2 sm:px-4 py-3 sm:py-4 border-t border-hairline first:border-t-0">
+    <li className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-2 sm:px-4 py-3 sm:py-4 border-t border-hairline first:border-t-0">
       <span className="w-8 h-8 rounded-full bg-mint text-primary text-[13px] font-bold grid place-items-center shrink-0">
         {index}
       </span>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_9rem]">
         <p className="font-medium text-[16px] sm:text-[22px] uppercase text-ink leading-snug break-words">
           {item.name}
           {item.jain && (
@@ -39,7 +39,7 @@ export default function ItemRow({ item, index }) {
         <p className="font-bold text-[16px] sm:text-[20px] text-ink mt-0.5">{rupees(item.price)}</p>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 ml-11 sm:ml-0">
         {unavailable ? (
           <span className="rounded-full bg-hairline text-muted text-[11px] font-extrabold uppercase tracking-wide px-3.5 py-2">
             Unavailable
