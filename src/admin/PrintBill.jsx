@@ -63,6 +63,7 @@ export default function PrintBill({ order, settings, onClose }) {
         <p>
           {customer.name} · {customer.phone}
         </p>
+        {customer.altPhone ? <p>Alternate: {customer.altPhone}</p> : null}
         <p className="text-[11px]">
           {[customer.address, customer.landmark, customer.location, customer.pincode].filter(Boolean).join(', ')}
         </p>

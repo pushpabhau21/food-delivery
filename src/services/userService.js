@@ -14,7 +14,6 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
-import { sameAddress } from '../lib/addresses.js';
 
 const userRef = (uid) => doc(db, 'users', uid);
 const addressesCol = (uid) => collection(db, 'users', uid, 'addresses');
@@ -49,11 +48,15 @@ export async function addAddress(uid, address) {
 }
 
 /**
- * Touch an existing saved address instead of creating a duplicate for every
- * order. `lastUsedAt` is the only field updated (allowed by the existing rules).
+ * Overwrite the customer's ONE saved address with the latest checkout details
+ * and bump lastUsedAt. Old orders/addresses without `altPhone` are fine: the
+ * caller always passes a string ('' when empty).
  */
-export async function markAddressUsed(uid, addressId) {
-  await updateDoc(doc(db, 'users', uid, 'addresses', addressId), { lastUsedAt: serverTimestamp() });
+export async function updateAddress(uid, addressId, address) {
+  await updateDoc(doc(db, 'users', uid, 'addresses', addressId), {
+    ...address,
+    lastUsedAt: serverTimestamp(),
+  });
 }
 
 export async function deleteAddress(uid, addressId) {

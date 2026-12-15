@@ -27,6 +27,18 @@ export function validatePhone(raw) {
   return null;
 }
 
+// Optional alternate mobile number (a family member at home, for example).
+// Empty is valid; when filled it must pass the same rule as validatePhone and
+// differ from the main phone number.
+export function validateAltPhone(raw, mainPhone) {
+  const v = String(raw || '').replace(/[\s\-()]/g, '').replace(/^\+91/, '');
+  if (v === '') return null; // optional
+  if (!PHONE_REGEX.test(v)) return 'Enter a valid 10-digit Indian mobile number.';
+  const main = String(mainPhone || '').replace(/[\s\-()]/g, '').replace(/^\+91/, '');
+  if (v === main) return 'Alternate number must be different from your phone number.';
+  return null;
+}
+
 // Normalise a phone to its 10 digits (used before saving).
 export function normalizePhone(raw) {
   return String(raw || '').replace(/[\s\-()]/g, '').replace(/^\+91/, '').slice(0, 12);

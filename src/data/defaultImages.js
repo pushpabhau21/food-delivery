@@ -22,11 +22,15 @@
 /** Neutral cream "plate" box used whenever a photo is missing or fails. */
 export const IMAGE_PLACEHOLDER = '/images/placeholder.jpg';
 
-/** Brand assets (logo + favicons). PNG so browsers render them sharply. */
+/** Brand assets (logo + favicons). PNG so browsers render them sharply.
+ *  The -v2 files are the new Daily Healthy Kitchen badge; the old logo.png /
+ *  favicon.png / apple-touch-icon.png stay in public/images/brand because
+ *  /images/** is served with a 1-year immutable cache — existing visitors
+ *  would otherwise keep seeing the old logo for a year. */
 export const BRAND_IMAGES = {
-  logo: '/images/brand/logo.png',
-  favicon: '/images/brand/favicon.png',
-  appleTouchIcon: '/images/brand/apple-touch-icon.png',
+  logo: '/images/brand/logo-v2.png',
+  favicon: '/images/brand/favicon-v2.png',
+  appleTouchIcon: '/images/brand/apple-touch-icon-v2.png',
 };
 
 /**

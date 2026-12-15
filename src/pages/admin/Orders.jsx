@@ -86,11 +86,13 @@ export default function Orders() {
     let list = orders || [];
     const q = search.trim().toLowerCase();
     if (q) {
+      const digits = q.replace(/\D/g, '');
       list = list.filter(
         (o) =>
           String(o.orderId || '').toLowerCase().includes(q) ||
           String(o.customer?.name || '').toLowerCase().includes(q) ||
-          String(o.customer?.phone || '').includes(q.replace(/\D/g, ''))
+          (digits && String(o.customer?.phone || '').includes(digits)) ||
+          (digits && String(o.customer?.altPhone || '').includes(digits))
       );
     }
     if (dateFilter) {

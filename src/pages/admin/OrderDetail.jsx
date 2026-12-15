@@ -237,6 +237,27 @@ export default function OrderDetail() {
               <IconWhatsApp className="w-4 h-4" /> WhatsApp
             </a>
           </div>
+          {customer.altPhone ? (
+            <div className="mt-3">
+              <p className="text-xs font-bold text-muted uppercase tracking-wide">Alternate</p>
+              <div className="flex flex-wrap gap-2 mt-1.5">
+                <a
+                  href={`tel:+91${customer.altPhone}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-mint text-primary text-xs font-extrabold px-4 py-2.5 min-h-[40px] hover:bg-primary hover:text-white"
+                >
+                  <IconPhone /> {customer.altPhone}
+                </a>
+                <a
+                  href={buildWhatsAppLink(customer.altPhone, `Hello ${customer.name}, this is Daily Healthy Kitchen regarding your order ${order.orderId}.`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary text-white text-xs font-extrabold px-4 py-2.5 min-h-[40px] hover:bg-deep"
+                >
+                  <IconWhatsApp className="w-4 h-4" /> WhatsApp
+                </a>
+              </div>
+            </div>
+          ) : null}
           <p className="text-muted text-sm mt-3">
             {[customer.address, customer.landmark, customer.location, customer.pincode].filter(Boolean).join(', ')}
           </p>
