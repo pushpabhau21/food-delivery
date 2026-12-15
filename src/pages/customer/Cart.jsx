@@ -251,6 +251,18 @@ export default function Cart() {
       return;
     }
     if (!canProceed || placingRef.current) return; // idempotent: guard double-tap
+        // Friendly wait if the customer orders again within a few seconds.
+    try {
+      const last = Number(localStorage.getItem('dhk_last_order_at') || 0);
+      const wait = Math.ceil((12000 - (Date.now() - last)) / 1000);
+      if (last && wait > 0 && wait <= 12) {
+        show(`Please wait ${wait} seconds and place your order again.`, 'info');
+        return;
+      }
+    } catch {
+      /* storage unavailable: skip the friendly check */
+    }
+
     placingRef.current = true;
     setSaving(true);
     setPriceWarning(null);
@@ -344,6 +356,11 @@ export default function Cart() {
         await user.getIdToken(true);
         orderId = await orderService.createOrder({ uid: user.uid, order });
       }
+            try {
+        localStorage.setItem('dhk_last_order_at', String(Date.now()));
+      } catch {
+        /* ignore */
+      }
 
       // Keep the profile phone current so the admin can always see it.
       try {
@@ -397,7 +414,7 @@ export default function Cart() {
       const friendly = offline
         ? 'Could not connect. Check your internet and try again.'
         : err?.code === 'permission-denied'
-          ? 'Your order was not saved. Please try again in a moment.'
+                    ? 'Please wait a few seconds and try placing your order again.'
           : 'Could not place your order. Please try again.';
       // Never hide the cause: a small grey line under the message.
       show(friendly, 'error', `Error code: ${err?.code || 'unknown'} · step: checkout`);

@@ -81,12 +81,13 @@ service cloud.firestore {
 
     function validCustomer(c) {
       return c is map
-        && c.keys().hasOnly(['name', 'phone', 'location', 'pincode', 'address', 'landmark'])
+        && c.keys().hasOnly(['name', 'phone', 'altPhone', 'location', 'pincode', 'address', 'landmark'])
         && c.name is string && c.name.size() >= 2 && c.name.size() <= 60
         && c.phone is string && c.phone.matches('^[6-9][0-9]{9}$')
         && c.location is string && c.location.size() <= 100
         && c.pincode is string && c.pincode.matches('^[0-9]{6}$')
         && c.address is string && c.address.size() >= 10 && c.address.size() <= 300
+        && (!('altPhone' in c) || (c.altPhone is string && (c.altPhone == '' || c.altPhone.matches('^[6-9][0-9]{9}$'))))        
         && c.landmark is string && c.landmark.size() <= 100;
     }
 
@@ -153,7 +154,7 @@ service cloud.firestore {
       let path = /databases/$(database)/documents/users/$(request.auth.uid);
       let previous = get(path).data.get('lastOrderAt', null);
       return getAfter(path).data.lastOrderAt == request.time
-        && (previous == null || previous + duration.value(20, 's') <= request.time);
+        && (previous == null || previous + duration.value(10, 's') <= request.time);
     }
 
     // ---- allowed status transitions (section 6.6) -----------------------
@@ -172,12 +173,13 @@ service cloud.firestore {
     // lastUsedAt timestamp (bumped on every order so the next checkout can
     // auto-select the most recently used address).
     function validAddress(d) {
-      return d.keys().hasOnly(['name', 'phone', 'location', 'pincode', 'address', 'landmark', 'createdAt', 'lastUsedAt'])
+      return d.keys().hasOnly(['name', 'phone','altPhone', 'location', 'pincode', 'address', 'landmark', 'createdAt', 'lastUsedAt'])
         && d.name is string && d.name.size() >= 2 && d.name.size() <= 60
         && d.phone is string && d.phone.matches('^[6-9][0-9]{9}$')
         && d.location is string && d.location.size() <= 100
         && d.pincode is string && d.pincode.matches('^[0-9]{6}$')
         && d.address is string && d.address.size() >= 10 && d.address.size() <= 300
+        && (!('altPhone' in d) || (d.altPhone is string && (d.altPhone == '' || d.altPhone.matches('^[6-9][0-9]{9}$'))))
         && d.landmark is string && d.landmark.size() <= 100
         && (!('createdAt' in d) || d.createdAt is timestamp)
         && (!('lastUsedAt' in d) || d.lastUsedAt is timestamp);
