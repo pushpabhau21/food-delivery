@@ -17,12 +17,25 @@ export function dataUrlToFile(dataUrl, filename) {
 }
 
 /**
- * Save (or share) the QR PNG on the customer's phone.
+ * True on iPhone / iPad (including iPadOS, which reports itself as a Mac).
+ * Only there the share sheet is the way to reach "Save Image" → Photos.
+ */
+export function isIOSDevice(nav) {
+  if (!nav) return false;
+  const ua = String(nav.userAgent || '');
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  return nav.platform === 'MacIntel' && Number(nav.maxTouchPoints) > 1;
+}
+
+/**
+ * Save the QR PNG on the customer's phone.
  *
- * 1. navigator.share with the file where the platform supports file sharing —
- *    iPhone users pick "Save Image" in the share sheet.
- * 2. Otherwise (or when share fails with anything but AbortError) a normal
- *    <a download> fallback saves the file.
+ * 1. iPhone / iPad: navigator.share with the file — the share sheet has
+ *    "Save Image" (Photos). iOS Safari would otherwise put a download in Files.
+ * 2. Android and everything else: a normal <a download>, which saves the PNG
+ *    straight to the phone (Downloads → shows up in Gallery). No share sheet.
+ *    Also used on iOS when share is unavailable or fails with anything but
+ *    AbortError.
  *
  * Returns 'shared' | 'downloaded' | 'cancelled'. An AbortError (the user
  * closed the share sheet) is ignored silently → 'cancelled'. Anything else
@@ -31,9 +44,9 @@ export function dataUrlToFile(dataUrl, filename) {
 export async function saveOrShareQr(dataUrl, filename) {
   const file = dataUrlToFile(dataUrl, filename);
 
-  // 1. Web Share API when it can share files.
+  // 1. Web Share API — iPhone / iPad only.
   const nav = typeof navigator === 'undefined' ? null : navigator;
-  if (nav && typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
+  if (isIOSDevice(nav) && typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
     try {
       await nav.share({ files: [file], title: 'Payment QR code' });
       return 'shared';
