@@ -28,9 +28,9 @@ export const IMAGE_PLACEHOLDER = '/images/placeholder.jpg';
  *  /images/** is served with a 1-year immutable cache — existing visitors
  *  would otherwise keep seeing the old logo for a year. */
 export const BRAND_IMAGES = {
-  logo: '/images/brand/logo-v2.png',
-  favicon: '/images/brand/favicon-v2.png',
-  appleTouchIcon: '/images/brand/apple-touch-icon-v2.png',
+  logo: '/images/brand/logo-v3.png',
+  favicon: '/images/brand/favicon-v3.png',
+  appleTouchIcon: '/images/brand/apple-touch-icon-v3.png',
 };
 
 /**
