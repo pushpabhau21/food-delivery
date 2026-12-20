@@ -20,6 +20,7 @@ import { useSettings } from '../../context/SettingsContext.jsx';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { rupees } from '../../lib/format.js';
 import { buildUpiLink } from '../../lib/upi.js';
+import { saveOrShareQr } from '../../lib/saveQr.js';
 import { validatePaymentUtr } from '../../lib/validators.js';
 import { subscribeOrder, confirmPaymentSubmitted, cancelMyUnpaidOrder } from '../../services/orderService.js';
 import { Spinner } from '../../components/Loading.jsx';
@@ -38,6 +39,7 @@ export default function Pay() {
   const [error, setError] = useState(null);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  const [savingQr, setSavingQr] = useState(false); // Save QR code button busy
   const [tappedPay, setTappedPay] = useState(false); // the UPI app was opened
   const [confirmOpen, setConfirmOpen] = useState(false); // "Have you completed…?"
   const [utr, setUtr] = useState(''); // only used when the owner enabled askForUtr
@@ -189,6 +191,36 @@ export default function Pay() {
     }
   }
 
+  // Save QR code: build a BIG plain-black-on-white PNG from the SAME UPI link
+  // as the QR above (amount + order ID pre-filled), lazily on press, then
+  // share it (iPhone → "Save Image") or download it.
+  async function saveQrCode() {
+    if (savingQr) return;
+    setSavingQr(true);
+    try {
+      const link = buildUpiLink({
+        vpa: activeUpi.vpa,
+        payeeName: activeUpi.payeeName,
+        amount: total,
+        orderId: order.orderId,
+      });
+      const bigQrDataUrl = await QRCode.toDataURL(link, {
+        width: 720,
+        margin: 4,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#000000', light: '#FFFFFF' },
+      });
+      const result = await saveOrShareQr(bigQrDataUrl, `DHK-${order.orderId}-payment-QR.png`);
+      if (result !== 'cancelled') {
+        show('QR code saved. Open your UPI app and scan it from Gallery.', 'success');
+      }
+    } catch {
+      show('Could not save the QR code. Please take a screenshot of the QR instead.', 'error');
+    } finally {
+      setSavingQr(false);
+    }
+  }
+
   function openConfirm() {
     setUtrError(null);
     setConfirmOpen(true);
@@ -322,7 +354,7 @@ export default function Pay() {
 
           {qrDataUrl && (
             <>
-              <p className="text-xs font-extrabold uppercase tracking-widest text-muted">Or scan with any UPI app</p>
+              <p className="text-xs font-extrabold uppercase tracking-widest text-muted">Scan with any UPI app</p>
               <img
                 src={qrDataUrl}
                 alt="UPI payment QR code"
@@ -330,13 +362,37 @@ export default function Pay() {
                 height={240}
                 className="rounded-2xl border border-hairline bg-white p-2"
               />
+              <button
+                type="button"
+                onClick={saveQrCode}
+                disabled={savingQr}
+                aria-label="Save payment QR code"
+                className="w-full rounded-full bg-primary text-white font-extrabold text-sm px-4 min-h-[48px] hover:bg-deep transition-colors disabled:opacity-50"
+              >
+                Save QR code
+              </button>
             </>
           )}
 
-          <p className="text-muted text-sm text-left bg-amber-50 border border-amber-200 rounded-2xl p-4">
-            If your app declines the payment, copy the UPI ID or scan the QR code and enter the amount{' '}
-            <strong className="text-ink">{rupees(total)}</strong> yourself. Then come back and press I HAVE PAID.
-          </p>
+          <div className="text-muted text-sm text-left bg-amber-50 border border-amber-200 rounded-2xl p-4">
+            <p>
+              <strong className="text-ink">Pay by scanning this QR code</strong>
+            </p>
+            <ol className="list-decimal ml-4 mt-2 space-y-1.5">
+              <li>
+                Tap <strong className="text-ink">&quot;Save QR code&quot;</strong> above (or take a screenshot of the QR).
+              </li>
+              <li>Open PhonePe, Google Pay or Paytm and tap Scan, then choose the saved image from your Gallery.</li>
+              <li>
+                The amount <strong className="text-ink">{rupees(total)}</strong> and your order ID{' '}
+                <strong className="text-ink">{order?.orderId}</strong> are already filled in. Just confirm and pay.
+              </li>
+              <li>Come back to this page and press I HAVE PAID.</li>
+            </ol>
+            <p className="text-xs mt-2">
+              No QR option in your app? Copy the UPI ID above and pay <strong className="text-ink">{rupees(total)}</strong> manually.
+            </p>
+          </div>
         </div>
 
         {/* 3. Manual confirmation */}
