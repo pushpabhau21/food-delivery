@@ -79,10 +79,10 @@ export default function InstallAppButton() {
 
   return (
     <section
-      className="mt-5 bg-mint rounded-[22px] shadow-card p-4 sm:p-5 flex items-center gap-3"
+      className="mt-5 bg-mint rounded-[22px] shadow-card p-4 sm:p-5 flex flex-wrap items-center gap-x-3 gap-y-3"
       aria-label="Download app"
     >
-      <div className="flex-1 min-w-0">
+      <div className="w-full sm:w-auto sm:flex-1 min-w-0">
         <p className="font-display font-extrabold text-deep text-[15px] sm:text-base leading-snug">
           Download app for a better experience
         </p>
@@ -91,7 +91,7 @@ export default function InstallAppButton() {
       <button
         type="button"
         onClick={handleInstall}
-        className="shrink-0 min-h-[48px] rounded-full bg-primary text-white font-extrabold px-4 sm:px-5 hover:bg-deep transition-colors"
+        className="flex-1 sm:flex-none min-h-[48px] rounded-full bg-primary text-white font-extrabold px-4 sm:px-5 hover:bg-deep transition-colors"
       >
         Download app
       </button>
