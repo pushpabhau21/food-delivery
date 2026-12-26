@@ -16,6 +16,7 @@ import CategorySection from '../../components/CategorySection.jsx';
 import BrowseMenuSheet from '../../components/BrowseMenuSheet.jsx';
 import FooterCard from '../../components/FooterCard.jsx';
 import ItemRow from '../../components/ItemRow.jsx';
+import InstallAppButton from '../../components/InstallAppButton.jsx';
 import { IconMenu } from '../../components/icons.jsx';
 import { useSettings } from '../../context/SettingsContext.jsx';
 import { useMenu } from '../../context/MenuContext.jsx';
@@ -147,6 +148,7 @@ export default function Home() {
     <div className="mx-auto max-w-home px-4 pt-4 pb-48">
       {/* 1. Hero */}
       <HeroSlider onOrderNow={() => scrollToCategory(visibleCategories[0]?.id || 'all')} />
+      <InstallAppButton />
 
       {/* 2. Green banner */}
       <section className="bg-deep text-white rounded-[30px] mt-5 px-6 py-8 sm:py-10 text-center shadow-card sm:h-[166px] flex flex-col items-center justify-center" aria-label="100% pure veg">

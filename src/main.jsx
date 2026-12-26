@@ -27,3 +27,16 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>
 );
+
+// Installable-app support: register the minimal pass-through service worker
+// (public/sw.js — no caching of any kind) in production builds only, so the
+// site can be installed as an app. A failure here must never break the app.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    try {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    } catch {
+      // Ignore: the site works fine without a service worker.
+    }
+  });
+}
